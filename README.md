@@ -1,9 +1,9 @@
-# Pinpal Web v0.0 — setup
+# PinPal Web v0.1 — setup
 
 A one-screen phone app for logging doses. All data stays in your Notion **Pinpal** databases.
 
 ```
-iPhone home-screen icon → pinpal_v0.0.html (the screen)
+iPhone home-screen icon → pinpal_v0.1.html (the screen)
                         → api/notion.js     (relay on Vercel, holds your Notion key)
                         → Notion: Vials + Injection Log
 ```
@@ -45,7 +45,7 @@ Vercel prints a URL like `https://pinpal-web-xxxx.vercel.app`.
 - **No signal:** the dose is saved on your phone, marked "not synced yet," and sent to Notion the next time you open the app.
 - **Vial cards** show % left, doses left at your standard dose, and time since the last shot. They turn orange when stock is low.
 - **Only vials marked "Reconstituted"** in Notion show up. When you mix a new vial, set its Status in Notion and it appears here.
-- **Preview without setup:** open `pinpal_v0.0.html` directly on a computer, or add `?demo` to the URL. It runs with fake data.
+- **Preview without setup:** open `pinpal_v0.1.html` directly on a computer, or add `?demo` to the URL. It runs with fake data.
 
 ## What changes in Notion
 Each log creates one row in **Injection Log**: Entry title, Date (with time), Dose (IU), Vial, Site, Time of Day, Side Effects, Notes. Your existing formulas then update the vial's remaining stock.
@@ -53,7 +53,7 @@ Each log creates one row in **Injection Log**: Entry title, Date (with time), Do
 ## Files
 | File | What it is |
 |---|---|
-| `pinpal_v0.0.html` | The whole app screen |
+| `pinpal_v0.1.html` | The whole app screen |
 | `api/notion.js` | The relay (the only code that sees your Notion key) |
 | `vercel.json` | Makes the site's main address open the app |
 | `manifest.json`, `apple-touch-icon.png` | Home-screen name and icon |

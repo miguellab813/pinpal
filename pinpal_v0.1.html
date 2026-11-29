@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PinPal</title>
+<meta name="description" content="Track your peptide protocols, doses, and inventory.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PinPal">
+<meta name="theme-color" content="#0d0d0f">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/* PinPal v0.1 — original PinPal look (dark), data in Notion */
+:root{
+  --bg:#0d0d0f; --surface:#17171a; --elevated:#1f1f24; --border:#2a2a30;
+  --accent:#4f9eff; --accentDim:rgba(79,158,255,.15);
+  --green:#30d158; --red:#ff453a; --redDim:rgba(255,69,58,.15); --amber:#ffd60a;
+  --text:#f2f2f7; --textSub:#d0d0d8; --textMute:#888898;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+::-webkit-scrollbar{display:none}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);color-scheme:dark;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;-webkit-text-size-adjust:100%}
+button{font-family:inherit;cursor:pointer}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* header */
+.top{background:rgba(23,23,26,.93);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;padding-top:env(safe-area-inset-top)}
+.top-in{padding:14px 18px 0;max-width:700px;margin:0 auto}
+.brand-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:34px;height:34px;border-radius:9px;display:block}
+.brand h1{font-size:20px;font-weight:900;margin:0;letter-spacing:-.6px}
+.brand p{font-size:10px;color:var(--textMute);margin:0;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbtns{display:flex;gap:8px;align-items:center}
+.lowpill{display:flex;align-items:center;gap:4px;background:var(--redDim);border-radius:10px;padding:5px 10px;font-size:11px;font-weight:700;color:var(--red)}
+.sq{background:var(--elevated);border:1px solid var(--border);border-radius:10px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--textSub)}
+.tabs{display:flex}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px 11px;border:0;background:transparent;
+  border-bottom:2px solid transparent;color:var(--textMute)}
+.tab span{font-size:9px;font-weight:700;letter-spacing:.3px}
+.tab.on{border-bottom-color:var(--accent);color:var(--accent)}
+
+main{max-width:700px;margin:0 auto;padding:16px 14px calc(120px + env(safe-area-inset-bottom))}
+.stack{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border-radius:16px;padding:18px;border:1px solid var(--border)}
+.bar-row{display:flex;justify-content:space-between;align-items:center}
+.count{font-size:13px;color:var(--textSub)}
+.btn{display:inline-flex;align-items:center;gap:7px;border-radius:12px;padding:11px 18px;font-size:14px;font-weight:700;border:0;letter-spacing:.2px;background:var(--accent);color:#fff}
+.btn.wide{width:100%;justify-content:center}
+.btn:disabled{opacity:.6}
+.empty{text-align:center;padding:48px}
+.empty p{color:var(--textSub);margin:0}
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:60px auto}
+
+/* dots */
+.dot{display:inline-block;flex-shrink:0}
+
+/* log list */
+.dayh{font-size:11px;font-weight:700;color:var(--textMute);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.entry{padding:12px 14px;margin-bottom:8px}
+.entry .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.entry .left{display:flex;align-items:center;gap:10px;min-width:0}
+.tile{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ename{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esub{font-size:12px;color:var(--textSub)}
+.esub .iu{color:var(--accent)}
+.right{text-align:right;flex-shrink:0}
+.etime{font-size:11px;color:var(--textMute)}
+.trash{background:none;border:0;padding:4px 0;color:var(--textMute)}
+.pending{color:var(--amber)!important}
+
+/* sheet / modal */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:100;
+  display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.open{display:flex}
+.sheet{background:var(--surface);border-radius:22px 22px 0 0;width:100%;max-width:600px;max-height:92vh;overflow-y:auto;border:1px solid var(--border);border-bottom:0}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:22px 24px 14px}
+.sheet-h span{font-size:18px;font-weight:800}
+.xbtn{background:var(--elevated);border:0;border-radius:50px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--textSub)}
+.sheet-b{padding:0 24px calc(44px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.lbl{font-size:11px;font-weight:700;color:var(--textSub);letter-spacing:.6px;text-transform:uppercase}
+.inp{border:1.5px solid var(--border);border-radius:10px;padding:10px 13px;font-size:16px;outline:none;background:var(--elevated);color:var(--text);
+  color-scheme:dark;width:100%;font-family:inherit;-webkit-appearance:none;appearance:none}
+.inp:focus{border-color:var(--accent)}
+select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--textSub) 50%),linear-gradient(135deg,var(--textSub) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.draw{background:var(--elevated);border-radius:12px;padding:14px;text-align:center}
+.draw .big{font-size:44px;font-weight:900;color:var(--accent);letter-spacing:-1px}
+.draw .big small{font-size:14px;color:var(--textSub)}
+.draw .amt{font-size:13px;color:var(--amber);font-weight:600;margin-top:4px;min-height:18px}
+.steps{display:flex;gap:6px;margin-top:12px}
+.steps button{flex:1;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;font-size:13px}
+.steps button.five{color:var(--accent)}
+.presets{display:flex;gap:6px;margin-top:8px;justify-content:center;flex-wrap:wrap}
+.presets button{padding:4px 12px;border-radius:20px;border:1.5px solid var(--border);background:transparent;color:var(--textSub);font-size:13px;font-weight:700}
+.presets button.on{border-color:var(--accent);background:var(--accentDim);color:var(--accent)}
+.warn{background:rgba(255,214,10,.08);border:1px solid rgba(255,214,10,.25);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--amber)}
+.hint{font-size:11px;color:var(--textMute);margin-top:2px}
+
+/* inventory */
+.folder{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--elevated);border:1px solid var(--border);border-radius:12px;text-align:left;width:100%;color:var(--text)}
+.folder .fl{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;flex:1}
+.folder .fc{font-size:12px;color:var(--textMute);font-weight:600}
+.vcard{padding:10px 12px}
+.badge{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;padding:1px 6px;border-radius:4px}
+.b-rec{background:rgba(255,214,10,.15);color:var(--amber);border:1px solid rgba(255,214,10,.25)}
+.b-pow{background:rgba(180,180,180,.12);color:#888;border:1px solid rgba(180,180,180,.18)}
+.b-low{background:var(--redDim);color:var(--red);border:1px solid rgba(255,69,58,.27)}
+.b-done{background:rgba(180,180,180,.08);color:#666;border:1px solid rgba(180,180,180,.12)}
+.vname{font-size:15px;font-weight:800;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:4px;background:var(--elevated);border-radius:99px}
+.track i{display:block;height:4px;border-radius:99px}
+.stats{display:flex;gap:4px;margin-top:6px}
+.stats div{flex:1;background:var(--elevated);border-radius:6px;padding:4px 0;text-align:center}
+.stats b{display:block;font-size:12px}
+.stats span{font-size:9px;color:var(--textSub)}
+.note{text-align:center;font-size:12px;color:var(--textMute)}
+
+/* calculator */
+.ctitle{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.res{margin-top:12px;background:var(--elevated);border-radius:10px;padding:10px 14px}
+.rrow{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--textSub)}
+.rrow b{font-size:14px;color:var(--text)}
+.rbig{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 4px;font-size:13px;color:var(--textSub);gap:8px}
+.rbig b{font-size:30px;font-weight:900;color:var(--accent);letter-spacing:-1px}
+.seg2{display:flex;height:42px;border-radius:10px;overflow:hidden;border:1.5px solid var(--border)}
+.seg2 button{flex:1;border:0;font-size:14px;font-weight:700;background:transparent;color:var(--textSub)}
+.seg2 button.on{background:var(--amber);color:#000}
+.amberbox{margin-top:12px;background:rgba(255,214,10,.08);border-radius:10px;padding:10px 14px;border:1px solid rgba(255,214,10,.2)}
+.amberbox .lbl{color:var(--amber);margin-bottom:4px}
+.amberbox .v{font-size:30px;font-weight:900;color:var(--amber);letter-spacing:-1px}
+.amberbox .v small{font-size:14px;color:var(--textSub)}
+.amberbox .s{font-size:12px;color:var(--textSub);margin-top:4px}
+.muted{font-size:12px;color:var(--textMute);margin:10px 0 0;text-align:center}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(150%);visibility:hidden;
+  background:var(--elevated);border:1px solid var(--border);color:var(--text);padding:12px 14px 12px 18px;border-radius:14px;display:flex;gap:14px;align-items:center;
+  transition:transform .25s,visibility .25s;max-width:calc(100% - 32px);font-size:14px;z-index:200;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#toast.show{transform:translateX(-50%) translateY(0);visibility:visible}
+#toast button{border:0;background:transparent;color:var(--accent);font-weight:800;font-size:14px}
+.demo{font-size:9px;background:var(--amber);color:#000;border-radius:4px;padding:1px 5px;font-weight:800;margin-left:4px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-in">
+    <div class="brand-row">
+      <div class="brand">
+        <img src="icon.png" alt="" onerror="this.style.display='none'">
+        <div><h1>PinPal</h1><p id="sync">Loading…</p></div>
+      </div>
+      <div class="hbtns">
+        <div id="lowpill" class="lowpill" hidden></div>
+        <button class="sq" id="refresh" aria-label="Refresh"></button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</div>
+
+<main id="view"><div class="spinner"></div></main>
+
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-h"><span id="sheetTitle">Log Injection</span><button class="xbtn" id="sheetX" aria-label="Close"></button></div>
+    <div class="sheet-b" id="sheetBody"></div>
+  </div>
+</div>
+
+<div id="toast" role="status"><span id="toast-msg"></span><button id="toast-btn" hidden>Undo</button></div>
+
+<script>
+(() => {
+// ---------- icons (same paths as the original app) ----------
+const PATHS = {
+  flask:"M9 3v7L4.5 18h15L15 10V3M9 3h6M9 3H7m8 0h2",
+  box:"M21 8l-9-5-9 5m18 0v8l-9 5-9-5V8m9 5v9m0-9L3 8",
+  calendar:"M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
+  clock:"M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z",
+  plus:"M12 4v16m-8-8h16",
+  trash:"M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0a2 2 0 00-2-2H9a2 2 0 00-2 2m12 0H3",
+  check:"M5 13l4 4L19 7",
+  alert:"M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z",
+  x:"M6 18L18 6M6 6l12 12",
+  syringe:"M18 2l4 4-1 1-4-4 1-1zm-2 2l-10 10m1 5l-4 1 1-4m3 3l-2-2m9-11l2 2",
+  refresh:"M4 4v5h5M20 20v-5h-5M5.6 15a7 7 0 0011.8 2.4L20 15M4 9l2.6-2.4A7 7 0 0118.4 9",
+};
+const icon = (n, size = 20, color = 'currentColor') =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS[n]}"/></svg>`;
+
+// Notion "Dot" names → original PinPal colors and shapes
+const DOTS = {
+  'Light green':{c:'#4caf72',s:'circle'}, 'Dark green':{c:'#1a7a3c',s:'circle'}, 'Royal blue':{c:'#2255cc',s:'circle'},
+  'Rainbow':{c:'rainbow',s:'square'}, 'Orange':{c:'#e07020',s:'circle'}, 'White':{c:'#e8e8e8',s:'circle'},
+  'Grey diamond':{c:'#888888',s:'diamond'}, 'Red':{c:'#e03030',s:'circle'}, 'Yellow':{c:'#e0c020',s:'circle'},
+};
+const RAINBOW = 'linear-gradient(135deg,#ff453a,#ff9f0a,#30d158,#4f9eff,#bf5af2)';
+const dotInfo = (name) => DOTS[name] || { c:'#4f9eff', s:'circle' };
+const dotColor = (name) => { const d = dotInfo(name); return d.c === 'rainbow' ? '#bf5af2' : d.c; };
+function dotHTML(name, size = 9){
+  const d = dotInfo(name);
+  const r = d.s === 'circle' ? '50%' : d.s === 'diamond' ? '2px' : '3px';
+  const t = d.s === 'diamond' ? 'transform:rotate(45deg);' : '';
+  const sz = d.c === 'rainbow' ? size + 2 : size;
+  return `<span class="dot" style="width:${sz}px;height:${sz}px;border-radius:${r};${t}background:${d.c === 'rainbow' ? RAINBOW : d.c}"></span>`;
+}
+
+const SITES = ['Abdomen L','Abdomen R','Thigh L','Thigh R','Glute L','Glute R','Arm L','Arm R'];
+const TABS = [
+  { id:'calc', label:'Calculator', icon:'flask' },
+  { id:'inv',  label:'Inventory',  icon:'box' },
+  { id:'log',  label:'Log',        icon:'clock' },
+];
+const DEMO = location.protocol === 'file:' || new URLSearchParams(location.search).has('demo');
+const API = 'api/notion';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('pinpal.'+k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem('pinpal.'+k, JSON.stringify(v)); } catch {} },
+};
+
+const S = {
+  vials: [], doses: [], queue: store.get('queue', []), loaded: false,
+  tab: store.get('tab', 'log'), open: { Reconstituted: true, Powder: false, Done: false },
+  form: null, calc: { tmg:'', tbac:'', bmg:'', bdose:'', bunit:'mcg' },
+};
+
+// ---------- math ----------
+const strength = (v) => v.strength || (v.totalMg && v.bac ? v.totalMg * 1000 / v.bac : null);
+const remMg = (v) => v.remMcg != null ? v.remMcg / 1000 : (v.remPct != null && v.totalMg ? v.totalMg * (v.remPct <= 1 ? v.remPct : v.remPct / 100) : null);
+const pct = (v) => { const r = remMg(v); return r != null && v.totalMg ? Math.max(0, Math.min(100, Math.round(r / v.totalMg * 100))) : null; };
+const mcgLabel = (mcg) => mcg >= 1000 ? (mcg / 1000).toFixed(2) + ' mg' : (+mcg).toFixed(1) + ' mcg';
+const vialById = (id) => S.vials.find((v) => v.id.replace(/-/g,'') === String(id || '').replace(/-/g,''));
+const isRecon = (v) => v.status === 'Reconstituted';
+
+function localISO(d){
+  const p = (n) => String(n).padStart(2,'0');
+  const off = -d.getTimezoneOffset(), s = off >= 0 ? '+' : '-', a = Math.abs(off);
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00${s}${p(a/60|0)}:${p(a%60)}`;
+}
+const localNow = () => localISO(new Date()).slice(0, 16);
+const todFor = (d) => { const h = d.getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Bedtime'; };
+const fmtWhen = (iso) => /T/.test(iso)
+  ? new Date(iso).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })
+  : new Date(iso + 'T12:00').toLocaleDateString('en-US', { month:'short', day:'numeric' });
+const fmtDate = (iso) => new Date(/T/.test(iso) ? iso : iso + 'T12:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+const dayKey = (iso) => new Date(/T/.test(iso) ? iso : iso + 'T12:00').toDateString();
+
+// ---------- API ----------
+async function api(action, body){
+  if (DEMO) return demoApi(action, body);
+  const r = await fetch(`${API}?action=${action}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type':'application/json', 'x-pin': store.get('pin','') },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) {
+    const pin = prompt('Enter your PinPal PIN');
+    if (pin == null) { const e = new Error('PIN needed'); e.status = 401; throw e; }
+    store.set('pin', pin.trim()); return api(action, body);
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || `Error ${r.status}`); e.status = r.status; throw e; }
+  return data;
+}
+
+// ---------- shell ----------
+function renderShell(){
+  $('tabs').innerHTML = TABS.map((t) =>
+    `<button class="tab${S.tab === t.id ? ' on' : ''}" data-tab="${t.id}">${icon(t.icon, 18)}<span>${t.label}</span></button>`).join('');
+  const low = S.vials.filter((v) => isRecon(v) && pct(v) != null && pct(v) < 25).length;
+  const lp = $('lowpill'); lp.hidden = !low; lp.innerHTML = `${icon('alert', 13, 'var(--red)')}${low} low`;
+}
+function setSync(t){ $('sync').innerHTML = esc(t) + (DEMO ? '<span class="demo">DEMO</span>' : ''); }
+
+function render(){
+  renderShell();
+  const v = $('view');
+  if (!S.loaded && !S.vials.length) { v.innerHTML = '<div class="spinner"></div>'; return; }
+  v.innerHTML = S.tab === 'inv' ? viewInventory() : S.tab === 'calc' ? viewCalc() : viewLog();
+}
+
+// ---------- Log ----------
+function allDoses(){
+  const q = S.queue.map((x) => ({ ...x, pending: true }));
+  return q.concat(S.doses).sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+function viewLog(){
+  const list = allDoses();
+  let h = `<div class="stack"><div class="bar-row"><span class="count">${list.length} injections</span>
+    <button class="btn" data-act="open-log">${icon('plus', 16)}Log Injection</button></div>`;
+  if (!list.length) h += `<div class="card empty"><p>No injections logged yet.</p></div>`;
+  const groups = [];
+  for (const d of list.slice(0, 60)) {
+    const k = dayKey(d.date);
+    if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, items: [] });
+    groups[groups.length - 1].items.push(d);
+  }
+  for (const g of groups) {
+    h += `<div><div class="dayh">${esc(g.k)}</div>`;
+    for (const e of g.items) {
+      const v = vialById(e.vialId);
+      const s = v ? strength(v) : null;
+      const mcg = e.mcg ?? (s && e.iu ? e.iu / 100 * s : null);
+      const c = v ? dotColor(v.dot) : null;
+      const tile = c
+        ? `<div class="tile" style="background:${c}22;border:1.5px solid ${c}44"><span style="width:12px;height:12px;border-radius:50%;background:${c}"></span></div>`
+        : `<div class="tile" style="background:var(--accentDim);border:1.5px solid rgba(79,158,255,.27)">${icon('syringe', 15, 'var(--accent)')}</div>`;
+      const extra = [e.site, (e.se || []).filter((x) => x !== 'None').join(', ')].filter(Boolean).join(' · ');
+      h += `<div class="card entry"><div class="row"><div class="left">${tile}<div style="min-width:0">
+          <div class="ename">${esc(v ? v.name : (e.title || 'Injection'))}</div>
+          <div class="esub">${e.iu != null ? `<span class="iu">${esc(e.iu)} IU</span>` : ''}${mcg ? ` · ${mcgLabel(mcg)}` : ''}${extra ? ` · ${esc(extra)}` : ''}</div>
+          ${e.pending ? '<div class="esub pending">Saved on phone · not synced yet</div>' : ''}
+        </div></div>
+        <div class="right"><div class="etime">${fmtWhen(e.date)}</div>
+          <button class="trash" data-act="del" data-id="${esc(e.id)}" aria-label="Delete">${icon('trash', 13)}</button></div>
+      </div></div>`;
+    }
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+
+function nextSite(){
+  const last = allDoses().find((d) => SITES.includes(d.site));
+  return last ? SITES[(SITES.indexOf(last.site) + 1) % SITES.length] : SITES[0];
+}
+function lastVialId(){
+  const d = allDoses().find((x) => { const v = vialById(x.vialId); return v && isRecon(v); });
+  return d ? vialById(d.vialId).id : '';
+}
+
+function openLog(){
+  const vid = lastVialId();
+  const v = vialById(vid);
+  S.form = { vialId: vid, iu: String(v?.stdIU || 10), when: localNow(), whenTouched: false, site: nextSite(), notes: '' };
+  $('sheetTitle').textContent = 'Log Injection';
+  renderSheet();
+  $('sheetBg').classList.add('open');
+}
+function closeSheet(){ $('sheetBg').classList.remove('open'); S.form = null; }
+
+function renderSheet(){
+  const f = S.form; if (!f) return;
+  const recon = S.vials.filter(isRecon);
+  const opts = [`<option value="">Select vial…</option>`].concat(recon.map((v) => {
+    const r = remMg(v);
+    return `<option value="${esc(v.id)}"${v.id === f.vialId ? ' selected' : ''}>${esc(v.name)}${r != null ? ` (${+r.toFixed(2)} mg left)` : ''}</option>`;
+  })).join('');
+  $('sheetBody').innerHTML = `
+    <div class="fld"><label class="lbl" for="fVial">Peptide</label><select class="inp" id="fVial">${opts}</select></div>
+    ${recon.length ? '' : '<div class="warn">No reconstituted vials. Set a vial\'s Status to "Reconstituted" in Notion.</div>'}
+    <div class="draw">
+      <div class="lbl" style="margin-bottom:8px">Units to Draw</div>
+      <div class="big" id="fIU">${esc(f.iu || 0)} <small>IU</small></div>
+      <div class="amt" id="fAmt"></div>
+      <div class="steps">${[-5,-1,1,5].map((n) => `<button data-step="${n}" class="${Math.abs(n) === 5 ? 'five' : ''}">${n > 0 ? '+' : ''}${n}</button>`).join('')}</div>
+      <div class="presets" id="fPresets"></div>
+    </div>
+    <div class="fld"><label class="lbl" for="fSite">Injection Site</label>
+      <select class="inp" id="fSite"><option value="">—</option>${SITES.map((s) => `<option${s === f.site ? ' selected' : ''}>${s}</option>`).join('')}</select>
+      <div class="hint">Next in rotation is picked for you.</div></div>
+    <div class="fld"><label class="lbl" for="fWhen">Date &amp; Time</label><input class="inp" type="datetime-local" id="fWhen" value="${esc(f.when)}"></div>
+    <div class="fld"><label class="lbl" for="fNotes">Notes (optional)</label><input class="inp" id="fNotes" placeholder="How you felt…" value="${esc(f.notes)}"></div>
+    <button class="btn wide" id="fSave">${icon('check', 16)}Log Injection</button>`;
+  updateDraw();
+}
+function updateDraw(){
+  const f = S.form; if (!f) return;
+  const n = Number(f.iu) || 0;
+  $('fIU').innerHTML = `${n} <small>IU</small>`;
+  const v = vialById(f.vialId); const s = v ? strength(v) : null;
+  $('fAmt').textContent = s && n ? `= ${(() => { const a = s * n / 100; return a >= 1000 ? (a / 1000).toFixed(3) + ' mg' : a.toFixed(1) + ' mcg'; })()}` : '';
+  const presets = [5,10,20,25,50];
+  if (v?.stdIU && !presets.includes(v.stdIU)) presets.unshift(v.stdIU);
+  $('fPresets').innerHTML = presets.map((p) => `<button data-preset="${p}" class="${n === p ? 'on' : ''}">${p}</button>`).join('');
+  $('fSave').disabled = !f.vialId || !(n > 0);
+}
+
+async function saveLog(){
+  const f = S.form; const v = vialById(f.vialId); const iu = Number(f.iu);
+  if (!v || !(iu > 0)) return;
+  const when = f.whenTouched && f.when ? new Date(f.when) : new Date();
+  const payload = { vialId: v.id, iu, site: f.site || null, se: [], notes: f.notes.trim(),
+    date: localISO(when), tod: todFor(when), title: `${v.name} – ${iu} IU` };
+  const btn = $('fSave'); btn.disabled = true; btn.innerHTML = 'Saving…';
+  const s = strength(v); const mcg = s ? iu / 100 * s : 0;
+  try {
+    const { dose } = await api('log', payload);
+    S.doses.unshift(dose);
+    if (v.remMcg != null) v.remMcg -= mcg;
+    toast(`Logged ${iu} IU ${v.name}`, () => removeDose(dose.id, true));
+    setSync('Synced with Notion');
+  } catch (e) {
+    if (e.status && e.status < 500) { toast(e.message); btn.disabled = false; btn.innerHTML = `${icon('check', 16)}Log Injection`; return; }
+    const tmp = { id:'tmp-' + Date.now(), payload, vialId: v.id, iu, site: payload.site, se: [], date: payload.date };
+    S.queue.unshift(tmp); store.set('queue', S.queue);
+    if (v.remMcg != null) v.remMcg -= mcg;
+    toast('Saved on phone — will sync when online', () => removeDose(tmp.id, true));
+    setSync(`${S.queue.length} waiting to sync`);
+  }
+  saveCache(); closeSheet(); S.tab = 'log'; store.set('tab', 'log'); render();
+}
+
+async function removeDose(id, quiet){
+  const q = S.queue.find((x) => x.id === id);
+  const d = q || S.doses.find((x) => x.id === id);
+  if (!d) return;
+  const v = vialById(d.vialId); const s = v ? strength(v) : null; const mcg = s && d.iu ? d.iu / 100 * s : 0;
+  if (!quiet && !confirm(`Delete this ${d.iu} IU injection?`)) return;
+  if (q) { S.queue = S.queue.filter((x) => x.id !== id); store.set('queue', S.queue); }
+  else {
+    try { await api('undo', { id }); }
+    catch (e) { toast('Delete failed: ' + e.message); return; }
+    S.doses = S.doses.filter((x) => x.id !== id);
+  }
+  if (v && v.remMcg != null) v.remMcg += mcg;
+  saveCache(); toast('Removed'); render();
+}
+
+// ---------- Inventory (read-only; edit vials in Notion) ----------
+function viewInventory(){
+  const groups = [
+    { key:'Reconstituted', label:'Active / Reconstituted', color:'var(--amber)', icon:'💉', match:(v) => v.status === 'Reconstituted' },
+    { key:'Powder', label:'Storage / Powder Only', color:'var(--textSub)', icon:'🧪', match:(v) => v.status === 'Powder' || !v.status },
+    { key:'Done', label:'Empty / Discarded', color:'var(--textMute)', icon:'🗑️', match:(v) => v.status === 'Empty' || v.status === 'Discarded' },
+  ];
+  let h = `<div class="stack"><div class="bar-row"><span class="count">${S.vials.length} vials</span></div>`;
+  if (!S.vials.length) h += `<div class="card empty"><p>No vials yet.</p></div>`;
+  for (const g of groups) {
+    const list = S.vials.filter(g.match).sort((a, b) => (pct(a) ?? 101) - (pct(b) ?? 101));
+    if (!list.length) continue;
+    const open = S.open[g.key];
+    h += `<div class="stack" style="gap:8px"><button class="folder" data-folder="${g.key}"><span style="font-size:16px">${g.icon}</span>
+      <span class="fl" style="color:${g.color}">${g.label}</span><span class="fc">(${list.length})</span>
+      <span style="font-size:14px;color:var(--textSub)">${open ? '▾' : '▸'}</span></button>`;
+    if (open) for (const v of list) h += vialCard(v);
+    h += `</div>`;
+  }
+  return h + `<p class="note">Add or edit vials in Notion — changes show here on refresh.</p></div>`;
+}
+function vialCard(v){
+  const p = pct(v), r = remMg(v);
+  const bar = p == null ? 'var(--textMute)' : p < 25 ? 'var(--red)' : p < 50 ? 'var(--amber)' : 'var(--green)';
+  const c = dotColor(v.dot);
+  const badge = v.status === 'Reconstituted' ? '<span class="badge b-rec">Reconstituted</span>'
+    : v.status === 'Empty' || v.status === 'Discarded' ? `<span class="badge b-done">${esc(v.status)}</span>` : '<span class="badge b-pow">Powder Only</span>';
+  let stats = '';
+  const s = strength(v);
+  if (isRecon(v) && s && v.stdIU && v.totalMg) {
+    const perDose = s * v.stdIU / 100;
+    const total = Math.round(v.totalMg * 1000 / perDose);
+    const left = r != null ? Math.floor(r * 1000 / perDose) : null;
+    const dc = left == null ? 'var(--text)' : left / total < .25 ? 'var(--red)' : left / total < .5 ? 'var(--amber)' : 'var(--green)';
+    stats = `<div class="stats"><div><b style="color:${dc}">${left ?? '–'}</b><span>doses left</span></div>
+      <div><b style="color:var(--textSub)">${total}</b><span>total</span></div>
+      <div><b>${mcgLabel(perDose)}</b><span>per ${esc(v.stdIU)} IU</span></div></div>`;
+  }
+  return `<div class="card vcard" style="border-left:3px solid ${c}">
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">${badge}
+      ${p != null && p < 25 && isRecon(v) ? '<span class="badge b-low">Low</span>' : ''}
+      <span style="font-size:10px;color:var(--textMute);margin-left:auto">${v.purchased ? fmtDate(v.purchased) : ''}</span></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">${dotHTML(v.dot, 8)}
+      <span class="vname">${esc(v.name)}</span><span style="font-size:11px;color:var(--textSub)">${v.totalMg != null ? esc(v.totalMg) + ' mg' : ''}</span></div>
+    ${p != null ? `<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="font-size:10px;color:var(--textSub)">Remaining</span>
+      <span style="font-size:10px;font-weight:700;color:${bar}">${+r.toFixed(2)} mg (${p}%)</span></div>
+      <div class="track"><i style="width:${p}%;background:${bar}"></i></div>` : ''}
+    ${stats}
+    ${v.notes ? `<p style="margin:4px 0 0;font-size:11px;color:var(--textSub)">${esc(v.notes)}</p>` : ''}
+  </div>`;
+}
+
+// ---------- Calculator (same as the original) ----------
+function viewCalc(){
+  const c = S.calc;
+  return `<div class="stack">
+    <div class="card"><div class="ctitle" style="color:var(--accent)">Dose Finder — what am I injecting?</div>
+      <div class="grid2">
+        <div class="fld"><label class="lbl">Peptide powder (mg)</label><input class="inp" type="number" inputmode="decimal" placeholder="10" data-calc="tmg" value="${esc(c.tmg)}"></div>
+        <div class="fld"><label class="lbl">BAC water added (mL)</label><input class="inp" type="number" inputmode="decimal" placeholder="2" data-calc="tbac" value="${esc(c.tbac)}"></div>
+      </div><div id="calcTop"></div></div>
+    <div class="card"><div class="ctitle" style="color:var(--amber)">BAC Water Calculator — how much water to add?</div>
+      <div class="grid2">
+        <div class="fld"><label class="lbl">Peptide powder (mg)</label><input class="inp" type="number" inputmode="decimal" placeholder="10" data-calc="bmg" value="${esc(c.bmg)}"></div>
+        <div class="fld"><label class="lbl">Dose Unit</label><div class="seg2">${['mcg','mg'].map((u) => `<button data-unit="${u}" class="${c.bunit === u ? 'on' : ''}">${u}</button>`).join('')}</div></div>
+      </div>
+      <div class="fld" style="margin-top:10px"><label class="lbl" id="bLbl">Desired dose per 10 IU (${c.bunit})</label>
+        <input class="inp" type="number" inputmode="decimal" placeholder="${c.bunit === 'mcg' ? 'e.g. 250' : 'e.g. 0.25'}" data-calc="bdose" value="${esc(c.bdose)}"></div>
+      <div id="calcBot"></div></div>
+  </div>`;
+}
+function updateCalc(){
+  const c = S.calc, top = $('calcTop'), bot = $('calcBot'); if (!top) return;
+  const m = parseFloat(c.tmg), b = parseFloat(c.tbac);
+  if (m && b > 0) {
+    const per10 = (m * 1000 / b) * 0.1;
+    top.innerHTML = `<div class="res"><div class="rrow"><span>Concentration</span><b>${(m * 1000 / b).toFixed(1)} <small style="color:var(--textSub);font-weight:400">mcg/mL</small></b></div>
+      <div class="rbig"><span>Dose per 10 IU draw</span><b>${per10 >= 1000 ? (per10 / 1000).toFixed(3) + ' mg' : per10.toFixed(1) + ' mcg'}</b></div></div>`;
+  } else top.innerHTML = '<p class="muted">Enter powder amount and BAC water to see dose per 10 IU.</p>';
+  const bm = parseFloat(c.bmg), d = parseFloat(c.bdose);
+  if (bm && d > 0) {
+    const doseMcg = c.bunit === 'mg' ? d * 1000 : d;
+    const ml = bm * 1000 * 0.1 / doseMcg;
+    bot.innerHTML = `<div class="amberbox"><div class="lbl">Add this much BAC water</div>
+      <div class="v">${ml.toFixed(2)} <small>mL</small></div><div class="s">Every 10 IU draw = ${doseMcg.toFixed(1)} mcg</div></div>`;
+  } else bot.innerHTML = '<p class="muted">Enter powder amount and desired dose to see how much BAC water to add.</p>';
+}
+
+// ---------- toast ----------
+let toastTimer;
+function toast(msg, undoFn){
+  $('toast-msg').textContent = msg;
+  const b = $('toast-btn'); b.hidden = !undoFn; b.onclick = () => { hideToast(); undoFn(); };
+  $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undoFn ? 7000 : 3000);
+}
+const hideToast = () => $('toast').classList.remove('show');
+
+// ---------- data ----------
+const saveCache = () => store.set('cache', { vials: S.vials, doses: S.doses, at: Date.now() });
+async function flushQueue(){
+  while (S.queue.length) {
+    const item = S.queue[S.queue.length - 1]; // oldest first
+    try {
+      const { dose } = await api('log', item.payload);
+      S.queue.pop(); store.set('queue', S.queue); S.doses.unshift(dose);
+    } catch (e) {
+      if (e.status && e.status < 500 && e.status !== 401) { S.queue.pop(); store.set('queue', S.queue); toast(`Dropped a saved dose: ${e.message}`); }
+      else throw e;
+    }
+  }
+}
+let loading = false;
+async function load(){
+  if (loading) return; loading = true;
+  setSync('Syncing…');
+  try {
+    await flushQueue();
+    const data = await api('load');
+    S.vials = data.vials; S.doses = data.doses; S.loaded = true; saveCache();
+    setSync(S.queue.length ? `${S.queue.length} waiting to sync` : 'Synced with Notion');
+  } catch (e) {
+    S.loaded = true;
+    setSync(navigator.onLine ? 'Sync failed — tap ↻' : 'Offline — showing saved data');
+    if (e.status !== 401) toast(e.message || 'Could not reach Notion');
+  }
+  loading = false;
+  if (!$('sheetBg').classList.contains('open')) render(); else renderShell();
+}
+
+// ---------- events ----------
+$('refresh').innerHTML = icon('refresh', 15);
+$('sheetX').innerHTML = icon('x', 16);
+$('refresh').onclick = load;
+$('sheetX').onclick = closeSheet;
+$('sheetBg').onclick = (e) => { if (e.target === $('sheetBg')) closeSheet(); };
+
+$('tabs').onclick = (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  S.tab = b.dataset.tab; store.set('tab', S.tab); render(); if (S.tab === 'calc') updateCalc(); window.scrollTo(0, 0);
+};
+$('view').onclick = (e) => {
+  const t = e.target.closest('[data-act],[data-folder],[data-unit]'); if (!t) return;
+  if (t.dataset.act === 'open-log') openLog();
+  else if (t.dataset.act === 'del') removeDose(t.dataset.id, false);
+  else if (t.dataset.folder) { S.open[t.dataset.folder] = !S.open[t.dataset.folder]; render(); }
+  else if (t.dataset.unit) { S.calc.bunit = t.dataset.unit; render(); updateCalc(); }
+};
+$('view').oninput = (e) => {
+  const k = e.target.dataset.calc; if (!k) return;
+  S.calc[k] = e.target.value; updateCalc();
+};
+$('sheetBody').onclick = (e) => {
+  const f = S.form; if (!f) return;
+  const st = e.target.closest('[data-step]'), pr = e.target.closest('[data-preset]');
+  if (st) { f.iu = String(Math.max(0, (Number(f.iu) || 0) + Number(st.dataset.step))); updateDraw(); }
+  else if (pr) { f.iu = pr.dataset.preset; updateDraw(); }
+  else if (e.target.closest('#fSave')) saveLog();
+};
+$('sheetBody').oninput = (e) => {
+  const f = S.form; if (!f) return;
+  const id = e.target.id;
+  if (id === 'fVial') { f.vialId = e.target.value; const v = vialById(f.vialId); if (v?.stdIU) f.iu = String(v.stdIU); updateDraw(); }
+  else if (id === 'fSite') f.site = e.target.value;
+  else if (id === 'fWhen') { f.when = e.target.value; f.whenTouched = true; }
+  else if (id === 'fNotes') f.notes = e.target.value;
+};
+window.addEventListener('online', load);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+
+// Show saved data instantly, then sync.
+const cache = store.get('cache', null);
+if (cache && !DEMO) { S.vials = cache.vials; S.doses = cache.doses; }
+render(); if (S.tab === 'calc') updateCalc();
+load();
+
+// ---------- demo data (file opened directly, or ?demo in the URL) ----------
+function demoApi(action, body){
+  const now = Date.now(), h = 36e5;
+  if (!demoApi.db) demoApi.db = {
+    vials: [
+      { id:'11111111-1111-1111-1111-111111111111', name:'BPC-157 #2', status:'Reconstituted', totalMg:10, bac:2, remMcg:6200, stdIU:10, dot:'Light green', purchased:'2026-08-12' },
+      { id:'22222222-2222-2222-2222-222222222222', name:'Tirzepatide #1', status:'Reconstituted', totalMg:5, bac:1, remMcg:3750, stdIU:5, dot:'Red', purchased:'2026-11-07' },
+      { id:'33333333-3333-3333-3333-333333333333', name:'CJC-1295 no DAC + Ipa #1', status:'Reconstituted', totalMg:10, bac:2, remMcg:1300, stdIU:10, dot:'White', purchased:'2026-08-12' },
+      { id:'44444444-4444-4444-4444-444444444444', name:'NAD+ #1', status:'Reconstituted', totalMg:500, bac:5, remMcg:260000, stdIU:20, dot:'Grey diamond', purchased:'2026-08-12' },
+      { id:'55555555-5555-5555-5555-555555555555', name:'GLOW Blend #1', status:'Powder', totalMg:70, bac:null, remMcg:70000, stdIU:10, dot:'Rainbow', purchased:'2026-08-20' },
+      { id:'66666666-6666-6666-6666-666666666666', name:'TB-500 #1', status:'Powder', totalMg:10, bac:null, remMcg:10000, stdIU:10, dot:'Dark green', purchased:'2026-08-20' },
+    ],
+    doses: [
+      { id:'d1', date:new Date(now-3*h).toISOString(), iu:10, site:'Abdomen L', vialId:'33333333-3333-3333-3333-333333333333', se:[] },
+      { id:'d2', date:new Date(now-5*h).toISOString(), iu:10, site:'Thigh R', vialId:'11111111-1111-1111-1111-111111111111', se:[] },
+      { id:'d3', date:new Date(now-27*h).toISOString(), iu:10, site:'Thigh L', vialId:'33333333-3333-3333-3333-333333333333', se:['Redness'] },
+      { id:'d4', date:new Date(now-29*h).toISOString(), iu:10, site:'Abdomen R', vialId:'11111111-1111-1111-1111-111111111111', se:[] },
+      { id:'d5', date:new Date(now-4*24*h).toISOString(), iu:5, site:'Abdomen L', vialId:'22222222-2222-2222-2222-222222222222', se:['Nausea'] },
+      { id:'d6', date:new Date(now-6*24*h).toISOString(), iu:20, site:'Glute L', vialId:'44444444-4444-4444-4444-444444444444', se:[] },
+    ],
+  };
+  const db = demoApi.db;
+  return new Promise((res) => setTimeout(() => {
+    if (action === 'load') return res(JSON.parse(JSON.stringify(db)));
+    if (action === 'log') { const d = { id:'d' + Date.now(), date:body.date, iu:body.iu, site:body.site, se:body.se, vialId:body.vialId, title:body.title };
+      db.doses.unshift(d); const v = db.vials.find((x) => x.id === body.vialId); v.remMcg -= body.iu / 100 * (v.totalMg * 1000 / v.bac); return res({ dose: d }); }
+    if (action === 'undo') { const d = db.doses.find((x) => x.id === body.id);
+      if (d) { const v = db.vials.find((x) => x.id === d.vialId); if (v && v.bac) v.remMcg += d.iu / 100 * (v.totalMg * 1000 / v.bac); }
+      db.doses = db.doses.filter((x) => x.id !== body.id); return res({ ok:true }); }
+  }, 250));
+}
+})();
+</script>
+</body>
+</html>

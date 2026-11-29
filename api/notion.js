@@ -86,6 +86,8 @@ const toVial = (pg) => {
     low: val(P['Low Stock']),
     stdIU: first(val(P['Std Dose (IU)'])),
     dot: first(val(P['Dot'])),
+    purchased: val(P['Purchased']),
+    notes: val(P['Notes']),
   };
 };
 

@@ -1,9 +1,13 @@
 {
-  "name": "Pinpal",
-  "short_name": "Pinpal",
+  "name": "PinPal",
+  "short_name": "PinPal",
+  "description": "Track your peptide protocols, doses, and inventory.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f1416",
-  "theme_color": "#0f1416",
-  "icons": [{ "src": "apple-touch-icon.png", "sizes": "512x512", "type": "image/png" }]
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
 }
