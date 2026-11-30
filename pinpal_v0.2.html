@@ -22,6 +22,7 @@
   --text:#f2f2f7; --textSub:#d0d0d8; --textMute:#888898;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 ::-webkit-scrollbar{display:none}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text);color-scheme:dark;
   font-family:-apple-system,BlinkMacSystemFont,sans-serif;-webkit-text-size-adjust:100%}
@@ -271,16 +272,22 @@ const DOTS = {
   'Light green':{c:'#4caf72',s:'circle'}, 'Dark green':{c:'#1a7a3c',s:'circle'}, 'Royal blue':{c:'#2255cc',s:'circle'},
   'Rainbow':{c:'rainbow',s:'square'}, 'Orange':{c:'#e07020',s:'circle'}, 'White':{c:'#e8e8e8',s:'circle'},
   'Grey diamond':{c:'#888888',s:'diamond'}, 'Red':{c:'#e03030',s:'circle'}, 'Yellow':{c:'#e0c020',s:'circle'},
+  // v0.2 inventory colors
+  'Purple & Yellow':{c:'#a259e6',c2:'#e0c020',s:'circle'}, 'Medium Grey':{c:'#8e8e93',s:'circle'}, 'Light Grey':{c:'#d1d1d6',s:'circle'},
+  'Green':{c:'#30b158',s:'circle'}, 'Purple':{c:'#a259e6',s:'circle'}, 'Bright blue':{c:'#0a84ff',s:'circle'},
+  'Bronze':{c:'#b87333',s:'circle'}, 'Pink':{c:'#ff6fb1',s:'circle'},
 };
 const RAINBOW = 'linear-gradient(135deg,#ff453a,#ff9f0a,#30d158,#4f9eff,#bf5af2)';
 const dotInfo = (name) => DOTS[name] || { c:'#4f9eff', s:'circle' };
 const dotColor = (name) => { const d = dotInfo(name); return d.c === 'rainbow' ? '#bf5af2' : d.c; };
+// CSS background for a dot: solid, rainbow, or split two-tone (e.g. "Purple & Yellow")
+const dotBg = (name) => { const d = dotInfo(name); return d.c === 'rainbow' ? RAINBOW : d.c2 ? `linear-gradient(90deg,${d.c} 50%,${d.c2} 50%)` : d.c; };
 function dotHTML(name, size = 9){
   const d = dotInfo(name);
   const r = d.s === 'circle' ? '50%' : d.s === 'diamond' ? '2px' : '3px';
   const t = d.s === 'diamond' ? 'transform:rotate(45deg);' : '';
   const sz = d.c === 'rainbow' ? size + 2 : size;
-  return `<span class="dot" style="width:${sz}px;height:${sz}px;border-radius:${r};${t}background:${d.c === 'rainbow' ? RAINBOW : d.c}"></span>`;
+  return `<span class="dot" style="width:${sz}px;height:${sz}px;border-radius:${r};${t}background:${dotBg(name)}"></span>`;
 }
 
 const SITES = ['Abdomen L','Abdomen R','Thigh L','Thigh R','Glute L','Glute R','Arm L','Arm R'];
@@ -498,7 +505,7 @@ function viewCalendar(){
     const seen = new Map(); logs.forEach((r) => seen.set(r.key, r.dot));
     const plan = scheduleFor(d).filter((s) => !s.done);
     const past = k < ymd(today);
-    const marks = [...seen.values()].slice(0, 4).map((c) => `<span class="mk" style="background:${c === 'Rainbow' ? RAINBOW : dotColor(c)}"></span>`)
+    const marks = [...seen.values()].slice(0, 4).map((c) => `<span class="mk" style="background:${dotBg(c)}"></span>`)
       .concat(plan.slice(0, 4).map((s) => { const pep = pepById(s.p.peptideId); return `<span class="mk plan${past ? ' miss' : ''}" style="color:${dotColor(pep && pep.dot)}"></span>`; }));
     h += `<button class="day${k === ymd(today) ? ' today' : ''}" data-act="day" data-day="${k}">
       <span class="dw">${'SMTWTFS'[d.getDay()]}</span><span class="dn">${d.getDate()}</span><div class="marks">${marks.join('')}</div></button>`;
@@ -645,7 +652,7 @@ function viewLog(){
     for (const r of g.items) {
       const c = r.dot ? dotColor(r.dot) : null;
       const tile = c
-        ? `<div class="tile" style="background:${c}22;border:1.5px solid ${c}44"><span style="width:12px;height:12px;border-radius:50%;background:${c}"></span></div>`
+        ? `<div class="tile" style="background:${c}22;border:1.5px solid ${c}44"><span style="width:12px;height:12px;border-radius:50%;background:${dotBg(r.dot)}"></span></div>`
         : `<div class="tile" style="background:var(--accentDim);border:1.5px solid rgba(79,158,255,.27)">${icon('syringe', 15, 'var(--accent)')}</div>`;
       const extra = [r.site, (r.se || []).filter((x) => x !== 'None').join(', ')].filter(Boolean).join(' · ');
       h += `<div class="card entry"><div class="row"><div class="left">${tile}<div style="min-width:0">
@@ -1067,22 +1074,22 @@ function demoApi(action, body){
   if (!demoApi.db) {
     const now = Date.now(), today = ymd(new Date());
     const P = (id, name, dot, halfLife, stdIU) => ({ id:`p${id}000000-0000-0000-0000-000000000000`, name, dot, halfLife, stdIU });
-    const peptides = [P(1,'Tirzepatide','Red',120,5), P(2,'BPC-157','Light green',4,10), P(3,'CJC-1295 no DAC + Ipamorelin','White',2,10), P(4,'NAD+','Grey diamond',null,20)];
+    const peptides = [P(1,'Tirzepatide','Orange',120,10), P(2,'Cartalax','Medium Grey',null,10), P(3,'GHK-Cu/KPV (Blend)','Purple & Yellow',null,10), P(4,'Melanotan-1','Bronze',null,10)];
     const V = (id, name, pep, totalMg, bac, remMcg, dot) => ({ id:`v${id}000000-0000-0000-0000-000000000000`, name, status:'Reconstituted', totalMg, bac, remMcg, peptideId: pep.id, dot, purchased:'2026-11-01' });
-    const vials = [V(1,'Tirzepatide #1',peptides[0],10,1,6500,'Red'), V(2,'BPC-157 #1',peptides[1],10,2,7000,'Light green'), V(3,'CJC/Ipa #1',peptides[2],10,2,1800,'White'), V(4,'NAD+ #1',peptides[3],500,5,300000,'Grey diamond'),
-      { id:'v5000000-0000-0000-0000-000000000000', name:'Retatrutide #1', status:'Powder', totalMg:10, peptideId:null, dot:'Red', purchased:'2026-11-20' }];
+    const vials = [V(1,'Tirzepatide #1',peptides[0],3,1,2100,'Orange'), V(2,'Cartalax #1',peptides[1],20,2.67,17000,'Medium Grey'), V(3,'GHK-Cu/KPV #1',peptides[2],65,3,58000,'Purple & Yellow'), V(4,'Melanotan-1 #1',peptides[3],10,2.5,6000,'Bronze'),
+      { id:'v5000000-0000-0000-0000-000000000000', name:'Retatrutide #1', status:'Powder', totalMg:10, peptideId:null, dot:'Red' }];
     const doses = []; let n = 0;
     const add = (vi, daysAgo, hour, iu) => { const d = new Date(now - daysAgo * DAY); d.setHours(hour, 0, 0, 0); doses.push({ id:'d' + (n++), date: localISO(d), iu, site: SITES[n % 8], vialId: vials[vi].id, se: [] }); };
-    for (let w = 0; w < 8; w++) add(0, 2 + w * 7, 9, 25 + (w > 4 ? -5 : 0));          // tirzepatide weekly
+    for (let w = 0; w < 8; w++) add(0, 2 + w * 7, 9, 10);                              // tirzepatide weekly
     for (let i = 1; i < 40; i++) if (i % 7 !== 3) add(1, i, 8, 10);                     // BPC daily-ish
     for (let i = 0; i < 20; i++) if (i % 2 === 0) add(2, i, 22, 10);                     // CJC every other night
     add(3, 1, 10, 20);
     doses.sort((a, b) => b.date.localeCompare(a.date));
     const start = ymd(new Date(now - 60 * DAY)), dow = WD[new Date(now - 2 * DAY).getDay()];
     const protocols = [
-      { id:'r1000000-0000-0000-0000-000000000000', name:'Tirzepatide · 2.5 mg · Weekly', peptideId: peptides[0].id, doseMcg:2500, frequency:'Weekly', days:[dow], interval:null, tod:'Morning', start, end:null, active:true, notes:'' },
-      { id:'r2000000-0000-0000-0000-000000000000', name:'BPC-157 · 500 mcg · Daily', peptideId: peptides[1].id, doseMcg:500, frequency:'Daily', days:[], interval:null, tod:'Morning', start, end:null, active:true, notes:'' },
-      { id:'r3000000-0000-0000-0000-000000000000', name:'CJC/Ipa · 500 mcg · Every other day', peptideId: peptides[2].id, doseMcg:500, frequency:'Every other day', days:[], interval:null, tod:'Bedtime', start: today, end:null, active:true, notes:'' },
+      { id:'r1000000-0000-0000-0000-000000000000', name:'Tirzepatide · 300 mcg · Weekly', peptideId: peptides[0].id, doseMcg:300, frequency:'Weekly', days:[dow], interval:null, tod:'Morning', start, end:null, active:true, notes:'' },
+      { id:'r2000000-0000-0000-0000-000000000000', name:'Cartalax · 749 mcg · Daily', peptideId: peptides[1].id, doseMcg:749, frequency:'Daily', days:[], interval:null, tod:'Morning', start, end:null, active:true, notes:'' },
+      { id:'r3000000-0000-0000-0000-000000000000', name:'GHK-Cu/KPV · 2.17 mg · Every other day', peptideId: peptides[2].id, doseMcg:2167, frequency:'Every other day', days:[], interval:null, tod:'Bedtime', start: today, end:null, active:true, notes:'' },
     ];
     demoApi.db = { vials, doses, peptides, protocols };
   }
