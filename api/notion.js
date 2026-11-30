@@ -11,7 +11,12 @@ const VERSION = '2022-06-28';
 const DB = {
   vials: process.env.VIALS_DB || 'd44a6364-6dae-4240-b7ab-254952b74fb5',
   doses: process.env.DOSES_DB || 'e9a4cfd0-f326-42af-be97-843aa4f4b929',
+  peptides: process.env.PEPTIDES_DB || 'f4021c46-751e-4dfe-ad2a-986f9913b00e',
+  protocols: process.env.PROTOCOLS_DB || 'c40dfdb0-fb3d-44aa-a526-24a27eea8812',
 };
+const FREQS = ['Daily', 'Twice daily', 'Every other day', '3x weekly', 'Weekly', 'Every N days', 'As needed'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const SITES = ['Abdomen L', 'Abdomen R', 'Thigh L', 'Thigh R', 'Glute L', 'Glute R', 'Arm L', 'Arm R', 'Other'];
 const TODS = ['Morning', 'Afternoon', 'Evening', 'Bedtime'];
 const EFFECTS = ['None', 'Redness', 'Itching', 'Nausea', 'Fatigue', 'Other'];
@@ -86,6 +91,7 @@ const toVial = (pg) => {
     low: val(P['Low Stock']),
     stdIU: first(val(P['Std Dose (IU)'])),
     dot: first(val(P['Dot'])),
+    peptideId: first(val(P['Peptide'])),
     purchased: val(P['Purchased']),
     notes: val(P['Notes']),
   };
@@ -107,6 +113,48 @@ const toDose = (pg) => {
   };
 };
 
+const toPeptide = (pg) => {
+  const P = pg.properties;
+  return {
+    id: pg.id,
+    name: val(P['Name']),
+    dot: val(P['Dot']),
+    halfLife: val(P['Half-life (h)']),
+    stdIU: val(P['Std Dose (IU)']),
+    type: val(P['Type']),
+    category: val(P['Category']),
+    notes: val(P['Notes']),
+  };
+};
+
+const toProtocol = (pg) => {
+  const P = pg.properties;
+  return {
+    id: pg.id,
+    name: val(P['Protocol']),
+    peptideId: first(val(P['Peptides'])),
+    doseMcg: val(P['Dose (mcg)']),
+    frequency: val(P['Frequency']),
+    days: val(P['Days']) || [],
+    interval: val(P['Interval (days)']),
+    tod: val(P['Time of Day']),
+    start: val(P['Start Date']),
+    end: val(P['End Date']),
+    active: !!val(P['Active']),
+    notes: val(P['Notes']),
+  };
+};
+
+// Only touch pages that live in one of our databases.
+async function assertParent(id, db) {
+  const pg = await notion(`/pages/${id}`);
+  if (norm(pg.parent && pg.parent.database_id) !== norm(db)) {
+    const e = new Error('That page is not in the expected database.');
+    e.status = 403;
+    throw e;
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -117,11 +165,19 @@ module.exports = async (req, res) => {
     const action = req.query.action;
 
     if (action === 'load' && req.method === 'GET') {
-      const [vials, doses] = await Promise.all([
+      const [vials, doses, peptides, protocols] = await Promise.all([
         queryAll(DB.vials, { page_size: 100 }),
-        queryAll(DB.doses, { page_size: 60, sorts: [{ property: 'Date', direction: 'descending' }] }, 1),
+        // ~10 weeks of history for weekly totals and half-life charts
+        queryAll(DB.doses, { page_size: 100, sorts: [{ property: 'Date', direction: 'descending' }] }, 5),
+        queryAll(DB.peptides, { page_size: 100 }),
+        queryAll(DB.protocols, { page_size: 100 }),
       ]);
-      return res.json({ vials: vials.map(toVial), doses: doses.map(toDose) });
+      return res.json({
+        vials: vials.map(toVial),
+        doses: doses.map(toDose),
+        peptides: peptides.map(toPeptide),
+        protocols: protocols.map(toProtocol),
+      });
     }
 
     if (action === 'log' && req.method === 'POST') {
@@ -154,11 +210,50 @@ module.exports = async (req, res) => {
     if (action === 'undo' && req.method === 'POST') {
       const id = (req.body || {}).id;
       if (!UUID.test(id || '')) return res.status(400).json({ error: 'Bad id.' });
-      const pg = await notion(`/pages/${id}`);
-      // Only allow removing entries from the Injection Log.
-      if (norm(pg.parent && pg.parent.database_id) !== norm(DB.doses)) {
-        return res.status(403).json({ error: 'Not an Injection Log entry.' });
+      await assertParent(id, DB.doses);
+      await notion(`/pages/${id}`, 'PATCH', { archived: true });
+      return res.json({ ok: true });
+    }
+
+    if (action === 'protocol' && req.method === 'POST') {
+      const b = req.body || {};
+      const dose = Number(b.doseMcg);
+      if (!UUID.test(b.peptideId || '')) return res.status(400).json({ error: 'Pick a peptide.' });
+      if (!(dose > 0 && dose < 1e7)) return res.status(400).json({ error: 'Enter a dose.' });
+      if (!FREQS.includes(b.frequency)) return res.status(400).json({ error: 'Pick a frequency.' });
+      if (!YMD.test(b.start || '')) return res.status(400).json({ error: 'Pick a start date.' });
+      if (b.end && !YMD.test(b.end)) return res.status(400).json({ error: 'Bad end date.' });
+      const days = (Array.isArray(b.days) ? b.days : []).filter((d) => DAYS.includes(d));
+      const interval = Number(b.interval);
+      const props = {
+        Protocol: { title: [{ text: { content: String(b.name || 'Protocol').slice(0, 120) } }] },
+        Peptides: { relation: [{ id: b.peptideId }] },
+        'Dose (mcg)': { number: dose },
+        Frequency: { select: { name: b.frequency } },
+        Days: { multi_select: days.map((name) => ({ name })) },
+        'Interval (days)': { number: interval >= 1 && interval <= 60 ? interval : null },
+        'Time of Day': { select: TODS.includes(b.tod) ? { name: b.tod } : null },
+        'Start Date': { date: { start: b.start } },
+        'End Date': { date: b.end ? { start: b.end } : null },
+        Active: { checkbox: b.active !== false },
+        Notes: { rich_text: b.notes ? [{ text: { content: String(b.notes).slice(0, 1000) } }] : [] },
+        Type: { select: { name: 'Single' } },
+      };
+      let pg;
+      if (b.id) {
+        if (!UUID.test(b.id)) return res.status(400).json({ error: 'Bad id.' });
+        await assertParent(b.id, DB.protocols);
+        pg = await notion(`/pages/${b.id}`, 'PATCH', { properties: props });
+      } else {
+        pg = await notion('/pages', 'POST', { parent: { database_id: DB.protocols }, properties: props });
       }
+      return res.json({ protocol: toProtocol(pg) });
+    }
+
+    if (action === 'protocol-delete' && req.method === 'POST') {
+      const id = (req.body || {}).id;
+      if (!UUID.test(id || '')) return res.status(400).json({ error: 'Bad id.' });
+      await assertParent(id, DB.protocols);
       await notion(`/pages/${id}`, 'PATCH', { archived: true });
       return res.json({ ok: true });
     }

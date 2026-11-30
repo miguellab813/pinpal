@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PinPal</title>
+<meta name="description" content="Track your peptide protocols, doses, and inventory.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PinPal">
+<meta name="theme-color" content="#0d0d0f">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/* PinPal v0.2 — original PinPal look (dark), data in Notion */
+:root{
+  --bg:#0d0d0f; --surface:#17171a; --elevated:#1f1f24; --border:#2a2a30;
+  --accent:#4f9eff; --accentDim:rgba(79,158,255,.15);
+  --green:#30d158; --red:#ff453a; --redDim:rgba(255,69,58,.15); --amber:#ffd60a;
+  --text:#f2f2f7; --textSub:#d0d0d8; --textMute:#888898;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+::-webkit-scrollbar{display:none}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);color-scheme:dark;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;-webkit-text-size-adjust:100%}
+button{font-family:inherit;cursor:pointer}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* header */
+.top{background:rgba(23,23,26,.93);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;padding-top:env(safe-area-inset-top)}
+.top-in{padding:14px 18px 0;max-width:700px;margin:0 auto}
+.brand-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:34px;height:34px;border-radius:9px;display:block}
+.brand h1{font-size:20px;font-weight:900;margin:0;letter-spacing:-.6px}
+.brand p{font-size:10px;color:var(--textMute);margin:0;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbtns{display:flex;gap:8px;align-items:center}
+.lowpill{display:flex;align-items:center;gap:4px;background:var(--redDim);border-radius:10px;padding:5px 10px;font-size:11px;font-weight:700;color:var(--red)}
+.sq{background:var(--elevated);border:1px solid var(--border);border-radius:10px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--textSub)}
+.tabs{display:flex}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px 11px;border:0;background:transparent;
+  border-bottom:2px solid transparent;color:var(--textMute)}
+.tab span{font-size:8.5px;font-weight:700;letter-spacing:.3px}
+.tab.on{border-bottom-color:var(--accent);color:var(--accent)}
+
+main{max-width:700px;margin:0 auto;padding:16px 14px calc(120px + env(safe-area-inset-bottom))}
+.stack{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border-radius:16px;padding:18px;border:1px solid var(--border)}
+.bar-row{display:flex;justify-content:space-between;align-items:center}
+.count{font-size:13px;color:var(--textSub)}
+.btn{display:inline-flex;align-items:center;gap:7px;border-radius:12px;padding:11px 18px;font-size:14px;font-weight:700;border:0;letter-spacing:.2px;background:var(--accent);color:#fff}
+.btn.wide{width:100%;justify-content:center}
+.btn:disabled{opacity:.6}
+.empty{text-align:center;padding:48px}
+.empty p{color:var(--textSub);margin:0}
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:60px auto}
+
+/* dots */
+.dot{display:inline-block;flex-shrink:0}
+
+/* log list */
+.dayh{font-size:11px;font-weight:700;color:var(--textMute);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.entry{padding:12px 14px;margin-bottom:8px}
+.entry .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.entry .left{display:flex;align-items:center;gap:10px;min-width:0}
+.tile{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ename{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esub{font-size:12px;color:var(--textSub)}
+.esub .iu{color:var(--accent)}
+.right{text-align:right;flex-shrink:0}
+.etime{font-size:11px;color:var(--textMute)}
+.trash{background:none;border:0;padding:4px 0;color:var(--textMute)}
+.pending{color:var(--amber)!important}
+
+/* sheet / modal */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:100;
+  display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.open{display:flex}
+.sheet{background:var(--surface);border-radius:22px 22px 0 0;width:100%;max-width:600px;max-height:92vh;overflow-y:auto;border:1px solid var(--border);border-bottom:0}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:22px 24px 14px}
+.sheet-h span{font-size:18px;font-weight:800}
+.xbtn{background:var(--elevated);border:0;border-radius:50px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--textSub)}
+.sheet-b{padding:0 24px calc(44px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.lbl{font-size:11px;font-weight:700;color:var(--textSub);letter-spacing:.6px;text-transform:uppercase}
+.inp{border:1.5px solid var(--border);border-radius:10px;padding:10px 13px;font-size:16px;outline:none;background:var(--elevated);color:var(--text);
+  color-scheme:dark;width:100%;font-family:inherit;-webkit-appearance:none;appearance:none}
+.inp:focus{border-color:var(--accent)}
+select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--textSub) 50%),linear-gradient(135deg,var(--textSub) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.draw{background:var(--elevated);border-radius:12px;padding:14px;text-align:center}
+.draw .big{font-size:44px;font-weight:900;color:var(--accent);letter-spacing:-1px}
+.draw .big small{font-size:14px;color:var(--textSub)}
+.draw .amt{font-size:13px;color:var(--amber);font-weight:600;margin-top:4px;min-height:18px}
+.steps{display:flex;gap:6px;margin-top:12px}
+.steps button{flex:1;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;font-size:13px}
+.steps button.five{color:var(--accent)}
+.presets{display:flex;gap:6px;margin-top:8px;justify-content:center;flex-wrap:wrap}
+.presets button{padding:4px 12px;border-radius:20px;border:1.5px solid var(--border);background:transparent;color:var(--textSub);font-size:13px;font-weight:700}
+.presets button.on{border-color:var(--accent);background:var(--accentDim);color:var(--accent)}
+.warn{background:rgba(255,214,10,.08);border:1px solid rgba(255,214,10,.25);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--amber)}
+.hint{font-size:11px;color:var(--textMute);margin-top:2px}
+
+/* inventory */
+.folder{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--elevated);border:1px solid var(--border);border-radius:12px;text-align:left;width:100%;color:var(--text)}
+.folder .fl{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;flex:1}
+.folder .fc{font-size:12px;color:var(--textMute);font-weight:600}
+.vcard{padding:10px 12px}
+.badge{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;padding:1px 6px;border-radius:4px}
+.b-rec{background:rgba(255,214,10,.15);color:var(--amber);border:1px solid rgba(255,214,10,.25)}
+.b-pow{background:rgba(180,180,180,.12);color:#888;border:1px solid rgba(180,180,180,.18)}
+.b-low{background:var(--redDim);color:var(--red);border:1px solid rgba(255,69,58,.27)}
+.b-done{background:rgba(180,180,180,.08);color:#666;border:1px solid rgba(180,180,180,.12)}
+.vname{font-size:15px;font-weight:800;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:4px;background:var(--elevated);border-radius:99px}
+.track i{display:block;height:4px;border-radius:99px}
+.stats{display:flex;gap:4px;margin-top:6px}
+.stats div{flex:1;background:var(--elevated);border-radius:6px;padding:4px 0;text-align:center}
+.stats b{display:block;font-size:12px}
+.stats span{font-size:9px;color:var(--textSub)}
+.note{text-align:center;font-size:12px;color:var(--textMute)}
+
+/* calculator */
+.ctitle{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid2 .inp{min-width:0}
+.res{margin-top:12px;background:var(--elevated);border-radius:10px;padding:10px 14px}
+.rrow{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--textSub)}
+.rrow b{font-size:14px;color:var(--text)}
+.rbig{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 4px;font-size:13px;color:var(--textSub);gap:8px}
+.rbig b{font-size:30px;font-weight:900;color:var(--accent);letter-spacing:-1px}
+.seg2{display:flex;height:42px;border-radius:10px;overflow:hidden;border:1.5px solid var(--border)}
+.seg2 button{flex:1;border:0;font-size:14px;font-weight:700;background:transparent;color:var(--textSub)}
+.seg2 button.on{background:var(--amber);color:#000}
+.amberbox{margin-top:12px;background:rgba(255,214,10,.08);border-radius:10px;padding:10px 14px;border:1px solid rgba(255,214,10,.2)}
+.amberbox .lbl{color:var(--amber);margin-bottom:4px}
+.amberbox .v{font-size:30px;font-weight:900;color:var(--amber);letter-spacing:-1px}
+.amberbox .v small{font-size:14px;color:var(--textSub)}
+.amberbox .s{font-size:12px;color:var(--textSub);margin-top:4px}
+.muted{font-size:12px;color:var(--textMute);margin:10px 0 0;text-align:center}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(150%);visibility:hidden;
+  background:var(--elevated);border:1px solid var(--border);color:var(--text);padding:12px 14px 12px 18px;border-radius:14px;display:flex;gap:14px;align-items:center;
+  transition:transform .25s,visibility .25s;max-width:calc(100% - 32px);font-size:14px;z-index:200;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#toast.show{transform:translateX(-50%) translateY(0);visibility:visible}
+#toast button{border:0;background:transparent;color:var(--accent);font-weight:800;font-size:14px}
+.demo{font-size:9px;background:var(--amber);color:#000;border-radius:4px;padding:1px 5px;font-weight:800;margin-left:4px;vertical-align:middle}
+
+/* ---- v0.2 additions: calendar, half-life, protocols ---- */
+.weeknav{display:flex;align-items:center;gap:8px}
+.weeknav button{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--elevated);color:var(--text);display:flex;align-items:center;justify-content:center}
+.weeknav button:disabled{opacity:.3}
+.weeknav span{flex:1;text-align:center;font-size:13px;font-weight:700}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:9px;border:1.5px solid transparent;background:transparent;color:var(--text)}
+.day .dw{font-size:9px;font-weight:700;color:var(--textSub)}
+.day .dn{font-size:15px;font-weight:600}
+.day.today{border-color:rgba(79,158,255,.4);background:rgba(79,158,255,.07)}
+.day.today .dn{font-weight:900;color:var(--accent)}
+.day .marks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:12px;max-width:40px}
+.mk{width:6px;height:6px;border-radius:50%;display:inline-block}
+.mk.plan{background:transparent!important;box-shadow:inset 0 0 0 1.5px currentColor}
+.mk.miss{box-shadow:inset 0 0 0 1.5px var(--red)!important;color:var(--red)}
+.sech{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--textSub);text-transform:uppercase;letter-spacing:.7px}
+.sech small{font-size:10px;color:var(--textMute);text-transform:none;letter-spacing:0;font-weight:500}
+.boxes{display:flex;gap:6px}
+.boxes div{flex:1;background:var(--elevated);border-radius:8px;padding:7px;text-align:center}
+.boxes b{display:block;font-size:13px}
+.boxes span{font-size:10px;color:var(--textSub)}
+.trend{display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:8px}
+.trend i{flex:1;border-radius:3px 3px 0 0;min-height:2px;background:var(--border)}
+.trend i.cur{background:var(--accent)}
+.trendlbl{display:flex;justify-content:space-between;font-size:9px;color:var(--textMute);margin-top:3px}
+.due{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--elevated);border-radius:12px;border:1px solid var(--border)}
+.due .dn2{flex:1;min-width:0}
+.due .dn2 b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.due .dn2 span{font-size:12px;color:var(--textSub)}
+.due .go2{border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:800;background:var(--accent);color:#fff;flex-shrink:0}
+.due.done{opacity:.55}
+.due.done .go2{background:var(--elevated);color:var(--green);border:1px solid var(--border)}
+.due.miss .dn2 span{color:var(--red)}
+.hlhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hlhead b{font-size:14px;font-weight:800;flex:1}
+.hlhead span{font-size:11px;color:var(--textMute)}
+.hlrow{display:flex;align-items:center;gap:12px}
+.hlamt{font-size:20px;font-weight:900;letter-spacing:-.5px}
+.hlsub{font-size:11px;color:var(--textSub)}
+.chart{margin-top:10px;position:relative}
+.chart svg{display:block;width:100%;height:110px;touch-action:none}
+.readout{font-size:11px;color:var(--textSub);text-align:right;min-height:15px;margin-top:8px}
+.readout b{color:var(--text)}
+.legend{position:relative;display:flex;justify-content:space-between;font-size:9px;color:var(--textMute);margin-top:2px}
+.pcard{padding:12px 14px}
+.pname{font-size:15px;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pline{font-size:12px;color:var(--textSub);margin-top:3px}
+.pline .iu{color:var(--accent);font-weight:700}
+.pact{display:flex;gap:6px;margin-top:10px}
+.pact button{flex:1;border-radius:9px;border:1px solid var(--border);background:var(--elevated);color:var(--textSub);font-size:12px;font-weight:700;padding:8px 4px}
+.pact button.danger{color:var(--red);background:var(--redDim);border-color:transparent}
+.pill{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:2px 6px;border-radius:4px}
+.pill.on{background:rgba(48,209,88,.15);color:var(--green)}
+.pill.off{background:rgba(180,180,180,.12);color:#888}
+.daypick{display:flex;gap:4px}
+.daypick button{flex:1;height:36px;border-radius:9px;border:1.5px solid var(--border);background:transparent;color:var(--textSub);font-size:12px;font-weight:700}
+.daypick button.on{border-color:var(--accent);background:var(--accentDim);color:var(--accent)}
+.unitseg{display:flex;height:44px;border-radius:10px;overflow:hidden;border:1.5px solid var(--border);flex-shrink:0}
+.unitseg button{width:52px;border:0;font-size:14px;font-weight:700;background:transparent;color:var(--textSub)}
+.unitseg button.on{background:var(--accent);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.disclaim{font-size:10px;color:var(--textMute);text-align:center;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-in">
+    <div class="brand-row">
+      <div class="brand">
+        <img src="icon.png" alt="" onerror="this.style.display='none'">
+        <div><h1>PinPal</h1><p id="sync">Loading…</p></div>
+      </div>
+      <div class="hbtns">
+        <div id="lowpill" class="lowpill" hidden></div>
+        <button class="sq" id="refresh" aria-label="Refresh"></button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</div>
+
+<main id="view"><div class="spinner"></div></main>
+
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-h"><span id="sheetTitle"></span><button class="xbtn" id="sheetX" aria-label="Close"></button></div>
+    <div class="sheet-b" id="sheetBody"></div>
+  </div>
+</div>
+
+<div id="toast" role="status"><span id="toast-msg"></span><button id="toast-btn" hidden>Undo</button></div>
+
+<script>
+(() => {
+// PinPal v0.2 — Calendar (weekly totals, half-life), Protocols (schedules), Log, Inventory, Calculator.
+
+// ---------- icons (same paths as the original app) ----------
+const PATHS = {
+  flask:"M9 3v7L4.5 18h15L15 10V3M9 3h6M9 3H7m8 0h2",
+  box:"M21 8l-9-5-9 5m18 0v8l-9 5-9-5V8m9 5v9m0-9L3 8",
+  calendar:"M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
+  clock:"M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z",
+  list:"M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01",
+  plus:"M12 4v16m-8-8h16",
+  trash:"M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0a2 2 0 00-2-2H9a2 2 0 00-2 2m12 0H3",
+  check:"M5 13l4 4L19 7",
+  alert:"M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z",
+  x:"M6 18L18 6M6 6l12 12",
+  syringe:"M18 2l4 4-1 1-4-4 1-1zm-2 2l-10 10m1 5l-4 1 1-4m3 3l-2-2m9-11l2 2",
+  refresh:"M4 4v5h5M20 20v-5h-5M5.6 15a7 7 0 0011.8 2.4L20 15M4 9l2.6-2.4A7 7 0 0118.4 9",
+  left:"M15 18l-6-6 6-6", right:"M9 18l6-6-6-6",
+};
+const icon = (n, size = 20, color = 'currentColor') =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS[n]}"/></svg>`;
+
+// Notion "Dot" names → original PinPal colors and shapes
+const DOTS = {
+  'Light green':{c:'#4caf72',s:'circle'}, 'Dark green':{c:'#1a7a3c',s:'circle'}, 'Royal blue':{c:'#2255cc',s:'circle'},
+  'Rainbow':{c:'rainbow',s:'square'}, 'Orange':{c:'#e07020',s:'circle'}, 'White':{c:'#e8e8e8',s:'circle'},
+  'Grey diamond':{c:'#888888',s:'diamond'}, 'Red':{c:'#e03030',s:'circle'}, 'Yellow':{c:'#e0c020',s:'circle'},
+};
+const RAINBOW = 'linear-gradient(135deg,#ff453a,#ff9f0a,#30d158,#4f9eff,#bf5af2)';
+const dotInfo = (name) => DOTS[name] || { c:'#4f9eff', s:'circle' };
+const dotColor = (name) => { const d = dotInfo(name); return d.c === 'rainbow' ? '#bf5af2' : d.c; };
+function dotHTML(name, size = 9){
+  const d = dotInfo(name);
+  const r = d.s === 'circle' ? '50%' : d.s === 'diamond' ? '2px' : '3px';
+  const t = d.s === 'diamond' ? 'transform:rotate(45deg);' : '';
+  const sz = d.c === 'rainbow' ? size + 2 : size;
+  return `<span class="dot" style="width:${sz}px;height:${sz}px;border-radius:${r};${t}background:${d.c === 'rainbow' ? RAINBOW : d.c}"></span>`;
+}
+
+const SITES = ['Abdomen L','Abdomen R','Thigh L','Thigh R','Glute L','Glute R','Arm L','Arm R'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const FREQS = ['Daily','Twice daily','Every other day','3x weekly','Weekly','Every N days','As needed'];
+const TODS = ['Morning','Afternoon','Evening','Bedtime'];
+const TOD_HOUR = { Morning:8, Afternoon:13, Evening:18, Bedtime:22 };
+const TABS = [
+  { id:'calc',  label:'Calculator', icon:'flask' },
+  { id:'inv',   label:'Inventory',  icon:'box' },
+  { id:'cal',   label:'Calendar',   icon:'calendar' },
+  { id:'log',   label:'Log',        icon:'clock' },
+  { id:'proto', label:'Protocols',  icon:'list' },
+];
+const DEMO = location.protocol === 'file:' || new URLSearchParams(location.search).has('demo');
+const API = 'api/notion';
+const H = 36e5, DAY = 864e5;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('pinpal.'+k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem('pinpal.'+k, JSON.stringify(v)); } catch {} },
+};
+
+const S = {
+  vials: [], doses: [], peptides: [], protocols: [], queue: store.get('queue', []), loaded: false,
+  tab: store.get('tab', 'cal'), open: { Reconstituted: true, Powder: false, Done: false },
+  week: 0, sheet: null, form: null, pform: null, calc: { tmg:'', tbac:'', bmg:'', bdose:'', bunit:'mcg' },
+};
+if (!TABS.some((t) => t.id === S.tab)) S.tab = 'cal';
+
+// ---------- dates ----------
+const p2 = (n) => String(n).padStart(2,'0');
+const ymd = (d) => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const fromYmd = (s) => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+const dayDiff = (a, b) => Math.round((fromYmd(ymd(b)) - fromYmd(ymd(a))) / DAY);
+const startOfWeek = (d) => { const r = fromYmd(ymd(d)); r.setDate(r.getDate() - r.getDay()); return r; };
+function localISO(d){
+  const off = -d.getTimezoneOffset(), s = off >= 0 ? '+' : '-', a = Math.abs(off);
+  return `${ymd(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:00${s}${p2(a/60|0)}:${p2(a%60)}`;
+}
+const localNow = () => localISO(new Date()).slice(0, 16);
+const todFor = (d) => { const h = d.getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Bedtime'; };
+const whenOf = (iso) => /T/.test(iso) ? new Date(iso) : new Date(fromYmd(iso).getTime() + 12 * H); // date-only = noon
+const fmtWhen = (iso) => whenOf(iso).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+const fmtDate = (iso) => whenOf(iso).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+const fmtDay = (d) => d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+const mmdd = (d) => d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+
+// ---------- math ----------
+const strength = (v) => v && (v.strength || (v.totalMg && v.bac ? v.totalMg * 1000 / v.bac : null));
+const remMg = (v) => v.remMcg != null ? v.remMcg / 1000 : (v.remPct != null && v.totalMg ? v.totalMg * (v.remPct <= 1 ? v.remPct : v.remPct / 100) : null);
+const pct = (v) => { const r = remMg(v); return r != null && v.totalMg ? Math.max(0, Math.min(100, Math.round(r / v.totalMg * 100))) : null; };
+const amt = (mcg, dp) => mcg == null || isNaN(mcg) ? '–' : Math.abs(mcg) >= 1000 ? +(mcg / 1000).toFixed(dp ?? 2) + ' mg' : +(+mcg).toFixed(dp ?? 1) + ' mcg';
+const sameId = (a, b) => !!a && !!b && String(a).replace(/-/g,'') === String(b).replace(/-/g,'');
+const vialById = (id) => S.vials.find((v) => sameId(v.id, id));
+const pepById = (id) => S.peptides.find((p) => sameId(p.id, id));
+const isRecon = (v) => v.status === 'Reconstituted';
+
+// Every dose resolved to: time, amount in mcg, and the compound it belongs to.
+function allDoses(){
+  const q = S.queue.map((x) => ({ ...x, pending: true }));
+  return q.concat(S.doses).sort((a, b) => whenOf(b.date) - whenOf(a.date));
+}
+function resolve(d){
+  const v = vialById(d.vialId);
+  const pep = v ? pepById(v.peptideId) : null;
+  const s = strength(v);
+  return {
+    ...d, vial: v, pep,
+    t: whenOf(d.date).getTime(),
+    mcg: d.mcg ?? (s && d.iu ? d.iu / 100 * s : null),
+    key: pep ? pep.id : (v ? 'vial:' + v.id : 'other'),
+    name: pep ? pep.name : (v ? v.name : (d.title || 'Injection')),
+    dot: (pep && pep.dot) || (v && v.dot) || null,
+  };
+}
+const resolved = () => allDoses().map(resolve);
+const sameKey = (pepId, r) => sameId(r.key, pepId);
+
+// ---------- schedules ----------
+// How many doses a protocol calls for on a given day (0, 1 or 2).
+function dueCount(p, day){
+  if (!p.active || !p.start || p.frequency === 'As needed') return 0;
+  const k = ymd(day);
+  if (k < p.start || (p.end && k > p.end)) return 0;
+  const diff = dayDiff(fromYmd(p.start), day), dow = day.getDay();
+  switch (p.frequency) {
+    case 'Daily': return 1;
+    case 'Twice daily': return 2;
+    case 'Every other day': return diff % 2 === 0 ? 1 : 0;
+    case 'Every N days': { const n = Math.max(1, Math.round(p.interval || 1)); return diff % n === 0 ? 1 : 0; }
+    case 'Weekly': return (p.days.length ? p.days.includes(WD[dow]) : dow === fromYmd(p.start).getDay()) ? 1 : 0;
+    case '3x weekly': return (p.days.length ? p.days : ['Mon','Wed','Fri']).includes(WD[dow]) ? 1 : 0;
+    default: return 0;
+  }
+}
+// Scheduled doses for a day, each marked done if a matching injection was logged that day.
+function scheduleFor(day){
+  const k = ymd(day), out = [];
+  const logs = resolved().filter((r) => ymd(new Date(r.t)) === k);
+  const used = {};
+  for (const p of S.protocols) {
+    const n = dueCount(p, day);
+    for (let i = 0; i < n; i++) {
+      const have = logs.filter((r) => sameKey(p.peptideId, r)).length;
+      used[p.peptideId] = (used[p.peptideId] || 0);
+      const done = used[p.peptideId] < have;
+      if (done) used[p.peptideId]++;
+      out.push({ p, slot: i, done, day: k, tod: p.tod || (n === 2 ? (i ? 'Evening' : 'Morning') : null) });
+    }
+  }
+  return out.sort((a, b) => (TOD_HOUR[a.tod] ?? 12) - (TOD_HOUR[b.tod] ?? 12));
+}
+function protoLabel(p){
+  const f = p.frequency;
+  let s = f === 'Every N days' ? `Every ${p.interval || 1} days` : f;
+  if ((f === 'Weekly' || f === '3x weekly') && p.days.length) s += ` · ${p.days.join(' ')}`;
+  if (p.tod) s += ` · ${p.tod}`;
+  return s;
+}
+const reconVialFor = (pepId) => {
+  const list = S.vials.filter((v) => isRecon(v) && sameId(v.peptideId, pepId));
+  const last = resolved().find((r) => r.vial && list.includes(r.vial));
+  return last ? last.vial : list.sort((a, b) => (pct(a) ?? 101) - (pct(b) ?? 101))[0];
+};
+const iuFor = (pepId, mcg) => { const v = reconVialFor(pepId); const s = strength(v); return s && mcg ? Math.round(mcg / s * 100 * 2) / 2 : null; };
+
+// ---------- half-life ----------
+// Exponential decay: amount left = dose × 0.5^(hours since / half-life).
+const left = (mcg, hl, hrs) => hrs < 0 ? 0 : mcg * Math.pow(0.5, hrs / hl);
+function activeAt(list, hl, t){ let a = 0; for (const r of list) if (r.t <= t && r.mcg) a += left(r.mcg, hl, (t - r.t) / H); return a; }
+function futureDoses(pepId, from, to){
+  const out = [];
+  for (let d = fromYmd(ymd(new Date(from))); d.getTime() <= to; d = addDays(d, 1)) {
+    for (const s of scheduleFor(d)) {
+      if (!sameId(s.p.peptideId, pepId) || s.done) continue;
+      const t = d.getTime() + (TOD_HOUR[s.tod] ?? 9) * H;
+      if (t > from && t <= to) out.push({ t, mcg: s.p.doseMcg, planned: true });
+    }
+  }
+  return out;
+}
+
+// ---------- API ----------
+async function api(action, body){
+  if (DEMO) return demoApi(action, body);
+  const r = await fetch(`${API}?action=${action}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type':'application/json', 'x-pin': store.get('pin','') },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) {
+    const pin = prompt('Enter your PinPal PIN');
+    if (pin == null) { const e = new Error('PIN needed'); e.status = 401; throw e; }
+    store.set('pin', pin.trim()); return api(action, body);
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || `Error ${r.status}`); e.status = r.status; throw e; }
+  return data;
+}
+
+// ---------- shell ----------
+function renderShell(){
+  $('tabs').innerHTML = TABS.map((t) =>
+    `<button class="tab${S.tab === t.id ? ' on' : ''}" data-tab="${t.id}">${icon(t.icon, 18)}<span>${t.label}</span></button>`).join('');
+  const low = S.vials.filter((v) => isRecon(v) && pct(v) != null && pct(v) < 25).length;
+  const lp = $('lowpill'); lp.hidden = !low; lp.innerHTML = `${icon('alert', 13, 'var(--red)')}${low} low`;
+}
+function setSync(t){ $('sync').innerHTML = esc(t) + (DEMO ? '<span class="demo">DEMO</span>' : ''); }
+function render(){
+  renderShell();
+  const v = $('view');
+  if (!S.loaded && !S.vials.length && !S.peptides.length) { v.innerHTML = '<div class="spinner"></div>'; return; }
+  v.innerHTML = { inv: viewInventory, calc: viewCalc, log: viewLog, proto: viewProtocols, cal: viewCalendar }[S.tab]();
+  if (S.tab === 'calc') updateCalc();
+  if (S.tab === 'cal') wireCharts();
+}
+
+// ---------- shared: due today ----------
+function dueHTML(list, showDay){
+  return list.map((s) => {
+    const pep = pepById(s.p.peptideId);
+    const iu = iuFor(s.p.peptideId, s.p.doseMcg);
+    const past = s.day < ymd(new Date());
+    const cls = s.done ? ' done' : past ? ' miss' : '';
+    const status = s.done ? 'Done' : past ? 'Missed' : (s.tod || 'Today');
+    return `<div class="due${cls}">${dotHTML(pep && pep.dot, 10)}<div class="dn2"><b>${esc(pep ? pep.name : s.p.name)}</b>
+      <span>${amt(s.p.doseMcg)}${iu ? ` · ${iu} IU` : ''} · ${showDay ? esc(fmtDay(fromYmd(s.day))) + ' · ' : ''}${esc(status)}</span></div>
+      ${s.done ? `<button class="go2" disabled>${icon('check', 14)}</button>` : `<button class="go2" data-act="log-sched" data-pid="${esc(s.p.id)}" data-day="${s.day}">Log</button>`}</div>`;
+  }).join('');
+}
+function dueTodayCard(){
+  const list = scheduleFor(new Date());
+  if (!list.length) return '';
+  const left = list.filter((s) => !s.done).length;
+  return `<div class="stack" style="gap:8px"><div class="sech">Due Today <small>${left ? `${left} to go` : 'all done ✓'}</small></div>${dueHTML(list)}</div>`;
+}
+
+// ---------- Calendar ----------
+function viewCalendar(){
+  const today = new Date(), ws = addDays(startOfWeek(today), S.week * 7), days = [...Array(7)].map((_, i) => addDays(ws, i));
+  const all = resolved();
+  const byDay = {};
+  for (const r of all) (byDay[ymd(new Date(r.t))] ||= []).push(r);
+  let h = `<div class="stack">${S.week === 0 ? dueTodayCard() : ''}
+    <div class="weeknav"><button data-act="wk" data-d="-1" aria-label="Previous week">${icon('left', 16)}</button>
+      <span>Week of ${mmdd(days[0])} – ${mmdd(days[6])}</span>
+      <button data-act="wk" data-d="1" aria-label="Next week" ${S.week >= 4 ? 'disabled' : ''}>${icon('right', 16)}</button></div>
+    <div class="card" style="padding:12px 8px"><div class="days">`;
+  for (const d of days) {
+    const k = ymd(d), logs = byDay[k] || [];
+    const seen = new Map(); logs.forEach((r) => seen.set(r.key, r.dot));
+    const plan = scheduleFor(d).filter((s) => !s.done);
+    const past = k < ymd(today);
+    const marks = [...seen.values()].slice(0, 4).map((c) => `<span class="mk" style="background:${c === 'Rainbow' ? RAINBOW : dotColor(c)}"></span>`)
+      .concat(plan.slice(0, 4).map((s) => { const pep = pepById(s.p.peptideId); return `<span class="mk plan${past ? ' miss' : ''}" style="color:${dotColor(pep && pep.dot)}"></span>`; }));
+    h += `<button class="day${k === ymd(today) ? ' today' : ''}" data-act="day" data-day="${k}">
+      <span class="dw">${'SMTWTFS'[d.getDay()]}</span><span class="dn">${d.getDate()}</span><div class="marks">${marks.join('')}</div></button>`;
+  }
+  h += `</div></div>`;
+
+  // Weekly totals per compound + 8-week trend
+  const wStart = ws.getTime(), wEnd = addDays(ws, 7).getTime();
+  const week = all.filter((r) => r.t >= wStart && r.t < wEnd);
+  const groups = new Map();
+  for (const r of week) { const g = groups.get(r.key) || { name: r.name, dot: r.dot, mcg: 0, n: 0, days: new Set() }; g.mcg += r.mcg || 0; g.n++; g.days.add(ymd(new Date(r.t))); groups.set(r.key, g); }
+  h += `<div class="stack" style="gap:8px"><div class="sech">${S.week === 0 ? 'This Week' : 'That Week'} <small>total taken per compound</small></div>`;
+  if (!groups.size) h += `<div class="card empty" style="padding:24px"><p>No injections this week.</p></div>`;
+  for (const [key, g] of groups) {
+    const bars = [...Array(8)].map((_, i) => {
+      const s = addDays(ws, (i - 7) * 7).getTime(), e = s + 7 * DAY;
+      return all.filter((r) => r.key === key && r.t >= s && r.t < e).reduce((a, r) => a + (r.mcg || 0), 0);
+    });
+    const max = Math.max(...bars, 1), avg = bars.reduce((a, b) => a + b, 0) / 8;
+    h += `<div class="card" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">${dotHTML(g.dot, 9)}<b style="font-size:14px;font-weight:800">${esc(g.name)}</b></div>
+      <div class="boxes"><div><b>${amt(g.mcg)}</b><span>taken</span></div><div><b style="color:var(--accent)">${g.n}</b><span>injections</span></div><div><b>${g.days.size}</b><span>days</span></div></div>
+      <div class="trend" title="Weekly totals, last 8 weeks">${bars.map((b, i) => `<i class="${i === 7 ? 'cur' : ''}" style="height:${Math.max(4, b / max * 100)}%" title="${amt(b)}"></i>`).join('')}</div>
+      <div class="trendlbl"><span>8 wks ago</span><span>avg ${amt(avg)}/wk</span><span>${S.week === 0 ? 'this wk' : 'that wk'}</span></div></div>`;
+  }
+  h += `</div>`;
+
+  // Half-life: what's still active
+  h += viewActive(all);
+  return h + `</div>`;
+}
+
+function battery(p){
+  const c = p > 60 ? 'var(--green)' : p > 25 ? 'var(--amber)' : 'var(--red)';
+  const w = Math.max(0, Math.min(100, p)) / 100 * 26;
+  return `<svg width="40" height="20" viewBox="0 0 40 20" aria-hidden="true"><rect x="1" y="2" width="32" height="16" rx="4" fill="none" stroke="var(--textMute)" stroke-width="1.5"/>
+    <rect x="34.5" y="7" width="3" height="6" rx="1.2" fill="var(--textMute)"/><rect x="4" y="5" width="${w.toFixed(1)}" height="10" rx="2" fill="${c}"/></svg>`;
+}
+const hlLabel = (hl) => hl >= 48 ? `${+(hl / 24).toFixed(1)}d` : hl < 1 ? `${Math.round(hl * 60)}min` : `${+hl.toFixed(1)}h`;
+let chartData = {};
+function viewActive(all){
+  const now = Date.now(), t0 = now - 7 * DAY, t1 = now + 3 * DAY;
+  const keys = new Map();
+  for (const r of all) if (r.pep && r.t > now - 60 * DAY) keys.set(r.pep.id, r.pep);
+  for (const p of S.protocols) if (p.active) { const pep = pepById(p.peptideId); if (pep) keys.set(pep.id, pep); }
+  chartData = {};
+  let h = `<div class="stack" style="gap:8px"><div class="sech">Currently Active <small>estimated from half-life</small></div>`;
+  let shown = 0;
+  for (const pep of keys.values()) {
+    const list = all.filter((r) => sameKey(pep.id, r) && r.mcg);
+    if (!pep.halfLife) {
+      if (list.length) { shown++; h += `<div class="card" style="padding:12px 14px"><div class="hlhead">${dotHTML(pep.dot, 9)}<b>${esc(pep.name)}</b></div>
+        <div class="hlsub">Add a <b>Half-life (h)</b> for this peptide in Notion to see how much is still active.</div></div>`; }
+      continue;
+    }
+    const hl = pep.halfLife;
+    const now_ = activeAt(list, hl, now);
+    const plan = futureDoses(pep.id, now, t1);
+    if (now_ < 0.001 && !plan.length && !list.some((r) => r.t > t0)) continue;
+    shown++;
+    const last = list.find((r) => r.t <= now);
+    const ofLast = last ? now_ / last.mcg * 100 : 0;
+    const c = dotColor(pep.dot);
+    chartData[pep.id] = { list, plan, hl, t0, t1, now, c };
+    h += `<div class="card" style="padding:12px 14px;border-left:3px solid ${c}">
+      <div class="hlhead">${dotHTML(pep.dot, 9)}<b>${esc(pep.name)}</b><span>t½ ${hlLabel(hl)}</span></div>
+      <div class="hlrow">${battery(ofLast)}<div><div class="hlamt">${amt(now_, 2)} <span style="font-size:12px;font-weight:600;color:var(--textSub)">active now</span></div>
+        <div class="hlsub">${last ? `${Math.round(ofLast)}% of last dose (${amt(last.mcg)}, ${fmtWhen(new Date(last.t).toISOString())})${ofLast > 100 ? ' — building up from repeat doses' : ''}` : 'No doses yet'}</div></div></div>
+      <div class="chart"><div class="readout" id="ro-${esc(pep.id)}"></div><svg id="ch-${esc(pep.id)}" viewBox="0 0 320 110" preserveAspectRatio="none"></svg>
+      <div class="legend"><span>${mmdd(new Date(t0))}</span><span style="position:absolute;left:70%;transform:translateX(-50%)">now</span><span>${mmdd(new Date(t1))}</span></div></div></div>`;
+  }
+  if (!shown) h += `<div class="card empty" style="padding:24px"><p>Nothing active. Log a dose or add a protocol.</p></div>`;
+  return h + `<p class="disclaim">Estimates assume simple exponential decay from the half-life in Notion. Dashed line = projection using your scheduled doses. Tap or drag a chart to read any time.</p></div>`;
+}
+function wireCharts(){
+  for (const [id, d] of Object.entries(chartData)) {
+    const svg = document.getElementById('ch-' + id), ro = document.getElementById('ro-' + id);
+    if (!svg) continue;
+    const pts = d.list.concat(d.plan);
+    const fn = (t) => activeAt(pts, d.hl, t);
+    // sample evenly, plus right before/at each dose so spikes aren't missed
+    const ts = new Set([...Array(321)].map((_, i) => d.t0 + (d.t1 - d.t0) * i / 320));
+    for (const r of pts) if (r.t > d.t0 && r.t < d.t1) { ts.add(r.t - 1); ts.add(r.t); }
+    ts.add(d.now);
+    const T = [...ts].sort((a, b) => a - b), V = T.map(fn);
+    const max = Math.max(...V, 0.0001) * 1.12;
+    const X = (t) => (t - d.t0) / (d.t1 - d.t0) * 320, Y = (v) => 104 - v / max * 96;
+    const pathOf = (from, to) => T.filter((t) => t >= from && t <= to).map((t, i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)},${Y(fn(t)).toFixed(1)}`).join('');
+    const past = pathOf(d.t0, d.now), fut = pathOf(d.now, d.t1);
+    svg.innerHTML = `<rect x="0" y="0" width="320" height="110" fill="transparent"/>
+      <line x1="0" y1="104" x2="320" y2="104" stroke="var(--border)" stroke-width="1"/>
+      <path d="${past}L${X(d.now).toFixed(1)},104L0,104Z" fill="${d.c}" fill-opacity=".14"/>
+      <path d="${past}" fill="none" stroke="${d.c}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <path d="${fut}" fill="none" stroke="${d.c}" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" opacity=".8"/>
+      <line x1="${X(d.now)}" y1="4" x2="${X(d.now)}" y2="104" stroke="var(--textMute)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
+      ${pts.filter((r) => r.t > d.t0 && r.t < d.t1).map((r) => `<circle cx="${X(r.t).toFixed(1)}" cy="104" r="2.5" fill="${r.planned ? 'var(--bg)' : d.c}" stroke="${d.c}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`).join('')}
+      <line class="cur" x1="0" y1="4" x2="0" y2="104" stroke="var(--text)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0"/>
+      <circle class="curdot" r="3.5" fill="${d.c}" stroke="var(--text)" stroke-width="1" opacity="0"/>`;
+    const show = (t) => {
+      const v = fn(t), cur = svg.querySelector('.cur'), dot = svg.querySelector('.curdot');
+      cur.setAttribute('x1', X(t)); cur.setAttribute('x2', X(t)); cur.setAttribute('opacity', t === d.now ? 0 : .5);
+      dot.setAttribute('cx', X(t)); dot.setAttribute('cy', Y(v)); dot.setAttribute('opacity', 1);
+      const when = Math.abs(t - d.now) < H / 2 ? 'Now' : new Date(t).toLocaleString('en-US', { weekday:'short', month:'short', day:'numeric', hour:'numeric' });
+      ro.innerHTML = `${esc(when)} · <b>${amt(v, 2)}</b> active${t > d.now ? ' (projected)' : ''}`;
+    };
+    show(d.now);
+    const move = (e) => { const b = svg.getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)); show(d.t0 + x * (d.t1 - d.t0)); };
+    svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); move(e); };
+    svg.onpointermove = (e) => { if (e.buttons || e.pointerType === 'mouse') move(e); };
+    svg.onpointerleave = (e) => { if (e.pointerType === 'mouse') show(d.now); }; // on touch, keep the tapped reading
+  }
+}
+
+function openDay(k){
+  const d = fromYmd(k);
+  const sched = scheduleFor(d);
+  const logs = resolved().filter((r) => ymd(new Date(r.t)) === k);
+  let h = '';
+  if (sched.length) h += `<div class="sech">Scheduled</div>${dueHTML(sched)}`;
+  h += `<div class="sech" style="margin-top:4px">Logged</div>`;
+  h += logs.length ? logs.map((r) => `<div class="due">${dotHTML(r.dot, 10)}<div class="dn2"><b>${esc(r.name)}</b>
+      <span><span style="color:var(--accent)">${esc(r.iu)} IU</span>${r.mcg ? ` · ${amt(r.mcg)}` : ''}${r.site ? ` · ${esc(r.site)}` : ''}</span></div>
+      <span style="font-size:11px;color:var(--textMute)">${new Date(r.t).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' })}</span></div>`).join('')
+    : `<p class="muted" style="margin:0">Nothing logged this day.</p>`;
+  h += `<button class="btn wide" data-act="log-day" data-day="${k}">${icon('plus', 16)}Log Injection for this day</button>`;
+  openSheet('day', d.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' }), h);
+}
+
+// ---------- Log ----------
+function viewLog(){
+  const list = resolved();
+  const due = scheduleFor(new Date()).filter((s) => !s.done);
+  let h = `<div class="stack">${due.length ? `<div class="stack" style="gap:8px"><div class="sech">Due Today</div>${dueHTML(due)}</div>` : ''}
+    <div class="bar-row"><span class="count">${list.length} injections</span>
+    <button class="btn" data-act="open-log">${icon('plus', 16)}Log Injection</button></div>`;
+  if (!list.length) h += `<div class="card empty"><p>No injections logged yet.</p></div>`;
+  const groups = [];
+  for (const r of list.slice(0, 80)) {
+    const k = new Date(r.t).toDateString();
+    if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, items: [] });
+    groups[groups.length - 1].items.push(r);
+  }
+  for (const g of groups) {
+    h += `<div><div class="dayh">${esc(g.k)}</div>`;
+    for (const r of g.items) {
+      const c = r.dot ? dotColor(r.dot) : null;
+      const tile = c
+        ? `<div class="tile" style="background:${c}22;border:1.5px solid ${c}44"><span style="width:12px;height:12px;border-radius:50%;background:${c}"></span></div>`
+        : `<div class="tile" style="background:var(--accentDim);border:1.5px solid rgba(79,158,255,.27)">${icon('syringe', 15, 'var(--accent)')}</div>`;
+      const extra = [r.site, (r.se || []).filter((x) => x !== 'None').join(', ')].filter(Boolean).join(' · ');
+      h += `<div class="card entry"><div class="row"><div class="left">${tile}<div style="min-width:0">
+          <div class="ename">${esc(r.vial ? r.vial.name : r.name)}</div>
+          <div class="esub">${r.iu != null ? `<span class="iu">${esc(r.iu)} IU</span>` : ''}${r.mcg ? ` · ${amt(r.mcg)}` : ''}${extra ? ` · ${esc(extra)}` : ''}</div>
+          ${r.pending ? '<div class="esub pending">Saved on phone · not synced yet</div>' : ''}
+        </div></div>
+        <div class="right"><div class="etime">${fmtWhen(r.date)}</div>
+          <button class="trash" data-act="del" data-id="${esc(r.id)}" aria-label="Delete">${icon('trash', 13)}</button></div>
+      </div></div>`;
+    }
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+
+function nextSite(){
+  const last = allDoses().find((d) => SITES.includes(d.site));
+  return last ? SITES[(SITES.indexOf(last.site) + 1) % SITES.length] : SITES[0];
+}
+function lastVialId(){
+  const r = resolved().find((x) => x.vial && isRecon(x.vial));
+  return r ? r.vial.id : '';
+}
+
+function openLog(pre = {}){
+  const vid = pre.vialId ?? lastVialId();
+  const v = vialById(vid);
+  let when = localNow(), touched = false;
+  if (pre.day && pre.day !== ymd(new Date())) { when = `${pre.day}T${p2(TOD_HOUR[pre.tod] ?? 9)}:00`; touched = true; }
+  S.form = { vialId: v ? v.id : '', iu: String(pre.iu || v?.stdIU || pepById(v?.peptideId)?.stdIU || 10), when, whenTouched: touched, site: nextSite(), notes: '' };
+  openSheet('log', 'Log Injection', '');
+  renderLogForm();
+}
+function renderLogForm(){
+  const f = S.form; if (!f) return;
+  const recon = S.vials.filter(isRecon);
+  const opts = [`<option value="">Select vial…</option>`].concat(recon.map((v) => {
+    const r = remMg(v);
+    return `<option value="${esc(v.id)}"${v.id === f.vialId ? ' selected' : ''}>${esc(v.name)}${r != null ? ` (${+r.toFixed(2)} mg left)` : ''}</option>`;
+  })).join('');
+  $('sheetBody').innerHTML = `
+    <div class="fld"><label class="lbl" for="fVial">Peptide</label><select class="inp" id="fVial">${opts}</select></div>
+    ${recon.length ? '' : '<div class="warn">No reconstituted vials. Set a vial\'s Status to "Reconstituted" in Notion.</div>'}
+    <div class="draw">
+      <div class="lbl" style="margin-bottom:8px">Units to Draw</div>
+      <div class="big" id="fIU">${esc(f.iu || 0)} <small>IU</small></div>
+      <div class="amt" id="fAmt"></div>
+      <div class="steps">${[-5,-1,1,5].map((n) => `<button data-step="${n}" class="${Math.abs(n) === 5 ? 'five' : ''}">${n > 0 ? '+' : ''}${n}</button>`).join('')}</div>
+      <div class="presets" id="fPresets"></div>
+    </div>
+    <div class="fld"><label class="lbl" for="fSite">Injection Site</label>
+      <select class="inp" id="fSite"><option value="">—</option>${SITES.map((s) => `<option${s === f.site ? ' selected' : ''}>${s}</option>`).join('')}</select>
+      <div class="hint">Next in rotation is picked for you.</div></div>
+    <div class="fld"><label class="lbl" for="fWhen">Date &amp; Time</label><input class="inp" type="datetime-local" id="fWhen" value="${esc(f.when)}"></div>
+    <div class="fld"><label class="lbl" for="fNotes">Notes (optional)</label><input class="inp" id="fNotes" placeholder="How you felt…" value="${esc(f.notes)}"></div>
+    <button class="btn wide" id="fSave">${icon('check', 16)}Log Injection</button>`;
+  updateDraw();
+}
+function updateDraw(){
+  const f = S.form; if (!f || !$('fIU')) return;
+  const n = Number(f.iu) || 0;
+  $('fIU').innerHTML = `${+n.toFixed(1)} <small>IU</small>`;
+  const v = vialById(f.vialId); const s = strength(v);
+  $('fAmt').textContent = s && n ? `= ${amt(s * n / 100, 3)}` : '';
+  const presets = [5,10,20,25,50];
+  const std = v?.stdIU || pepById(v?.peptideId)?.stdIU;
+  if (std && !presets.includes(std)) presets.unshift(std);
+  $('fPresets').innerHTML = presets.map((p) => `<button data-preset="${p}" class="${n === p ? 'on' : ''}">${p}</button>`).join('');
+  $('fSave').disabled = !f.vialId || !(n > 0);
+}
+async function saveLog(){
+  const f = S.form; const v = vialById(f.vialId); const iu = Number(f.iu);
+  if (!v || !(iu > 0)) return;
+  const when = f.whenTouched && f.when ? new Date(f.when) : new Date();
+  const payload = { vialId: v.id, iu, site: f.site || null, se: [], notes: f.notes.trim(),
+    date: localISO(when), tod: todFor(when), title: `${v.name} – ${iu} IU` };
+  const btn = $('fSave'); btn.disabled = true; btn.innerHTML = 'Saving…';
+  const s = strength(v); const mcg = s ? iu / 100 * s : 0;
+  try {
+    const { dose } = await api('log', payload);
+    S.doses.unshift(dose);
+    if (v.remMcg != null) v.remMcg -= mcg;
+    toast(`Logged ${iu} IU ${v.name}`, () => removeDose(dose.id, true));
+    setSync('Synced with Notion');
+  } catch (e) {
+    if (e.status && e.status < 500) { toast(e.message); btn.disabled = false; btn.innerHTML = `${icon('check', 16)}Log Injection`; return; }
+    const tmp = { id:'tmp-' + Date.now(), payload, vialId: v.id, iu, site: payload.site, se: [], date: payload.date };
+    S.queue.unshift(tmp); store.set('queue', S.queue);
+    if (v.remMcg != null) v.remMcg -= mcg;
+    toast('Saved on phone — will sync when online', () => removeDose(tmp.id, true));
+    setSync(`${S.queue.length} waiting to sync`);
+  }
+  saveCache(); closeSheet(); render();
+}
+async function removeDose(id, quiet){
+  const q = S.queue.find((x) => x.id === id);
+  const d = q || S.doses.find((x) => x.id === id);
+  if (!d) return;
+  const v = vialById(d.vialId); const s = strength(v); const mcg = s && d.iu ? d.iu / 100 * s : 0;
+  if (!quiet && !confirm(`Delete this ${d.iu} IU injection?`)) return;
+  if (q) { S.queue = S.queue.filter((x) => x.id !== id); store.set('queue', S.queue); }
+  else {
+    try { await api('undo', { id }); }
+    catch (e) { toast('Delete failed: ' + e.message); return; }
+    S.doses = S.doses.filter((x) => x.id !== id);
+  }
+  if (v && v.remMcg != null) v.remMcg += mcg;
+  saveCache(); toast('Removed'); render();
+}
+function logFromSchedule(pid, day){
+  const p = S.protocols.find((x) => x.id === pid); if (!p) return;
+  const v = reconVialFor(p.peptideId);
+  const s = scheduleFor(fromYmd(day)).find((x) => x.p.id === pid && !x.done);
+  openLog({ vialId: v ? v.id : '', iu: iuFor(p.peptideId, p.doseMcg) || undefined, day, tod: s && s.tod });
+  if (!v) toast('No reconstituted vial for this peptide yet');
+}
+
+// ---------- Protocols ----------
+function viewProtocols(){
+  const list = [...S.protocols].sort((a, b) => (b.active - a.active) || String(a.name).localeCompare(b.name));
+  let h = `<div class="stack">${dueTodayCard()}
+    <div class="bar-row"><span class="count">${list.length} protocols</span>
+    <button class="btn" data-act="new-proto">${icon('plus', 16)}New Protocol</button></div>`;
+  if (!list.length) h += `<div class="card empty"><p>No protocols yet. Add one to schedule your doses.</p></div>`;
+  const today = new Date(), ws = startOfWeek(today);
+  for (const p of list) {
+    const pep = pepById(p.peptideId), c = dotColor(pep && pep.dot), iu = iuFor(p.peptideId, p.doseMcg);
+    let due = 0, done = 0;
+    for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (ymd(d) > ymd(today)) break; for (const s of scheduleFor(d)) if (s.p.id === p.id) { due++; if (s.done) done++; } }
+    let next = null;
+    if (p.active) for (let i = 0; i < 120 && !next; i++) { const d = addDays(today, i); const s = scheduleFor(d).find((x) => x.p.id === p.id && !x.done); if (s) next = { d, s }; }
+    h += `<div class="card pcard" style="border-left:3px solid ${c}">
+      <div style="display:flex;align-items:center;gap:8px">${dotHTML(pep && pep.dot, 9)}<span class="pname">${esc(p.name)}</span>
+        <span class="pill ${p.active ? 'on' : 'off'}">${p.active ? 'Active' : 'Paused'}</span></div>
+      <div class="pline"><b style="color:var(--text)">${amt(p.doseMcg)}</b>${iu ? ` · <span class="iu">${iu} IU</span>` : ''} · ${esc(protoLabel(p))}</div>
+      <div class="pline">${p.start ? `From ${fmtDate(p.start)}` : ''}${p.end ? ` to ${fmtDate(p.end)}` : ''}${due ? ` · <b style="color:${done === due ? 'var(--green)' : 'var(--amber)'}">${done}/${due}</b> this week` : ''}</div>
+      ${next ? `<div class="pline">Next: <b style="color:var(--text)">${ymd(next.d) === ymd(today) ? 'Today' : esc(fmtDay(next.d))}${next.s.tod ? ' · ' + esc(next.s.tod) : ''}</b></div>` : ''}
+      ${!pep ? '<div class="pline" style="color:var(--amber)">Peptide missing — edit to pick one.</div>' : ''}
+      <div class="pact"><button data-act="edit-proto" data-pid="${esc(p.id)}">Edit</button>
+        <button data-act="toggle-proto" data-pid="${esc(p.id)}">${p.active ? 'Pause' : 'Resume'}</button>
+        <button class="danger" data-act="del-proto" data-pid="${esc(p.id)}">Delete</button></div></div>`;
+  }
+  return h + `</div>`;
+}
+function openProto(p){
+  const pep0 = S.peptides[0];
+  S.pform = p ? { ...p, days: [...p.days], unit: p.doseMcg >= 1000 ? 'mg' : 'mcg', doseIn: p.doseMcg >= 1000 ? String(p.doseMcg / 1000) : String(p.doseMcg ?? ''), nameTouched: true }
+    : { id: null, name: '', peptideId: pep0 ? pep0.id : '', unit: 'mcg', doseIn: '', frequency: 'Daily', days: [], interval: 3, tod: 'Morning', start: ymd(new Date()), end: '', active: true, notes: '', nameTouched: false };
+  openSheet('proto', p ? 'Edit Protocol' : 'New Protocol', '');
+  renderProtoForm();
+}
+function protoDoseMcg(f){ const n = parseFloat(f.doseIn); return n > 0 ? (f.unit === 'mg' ? n * 1000 : n) : null; }
+function autoName(f){ const pep = pepById(f.peptideId); const m = protoDoseMcg(f); return [pep ? pep.name : 'Protocol', m ? amt(m) : null, f.frequency === 'Every N days' ? `every ${f.interval}d` : f.frequency].filter(Boolean).join(' · '); }
+function renderProtoForm(){
+  const f = S.pform; if (!f) return;
+  if (!f.nameTouched) f.name = autoName(f);
+  const peps = [...S.peptides].sort((a, b) => a.name.localeCompare(b.name));
+  const showDays = f.frequency === 'Weekly' || f.frequency === '3x weekly';
+  $('sheetBody').innerHTML = `
+    ${peps.length ? '' : '<div class="warn">No peptides in Notion yet. Add your inventory first.</div>'}
+    <div class="fld"><label class="lbl" for="pPep">Peptide</label><select class="inp" id="pPep">${peps.map((p) => `<option value="${esc(p.id)}"${sameId(p.id, f.peptideId) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="fld"><label class="lbl" for="pDose">Dose per injection</label>
+      <div style="display:flex;gap:8px"><input class="inp" id="pDose" type="number" inputmode="decimal" placeholder="${f.unit === 'mg' ? 'e.g. 2.5' : 'e.g. 250'}" value="${esc(f.doseIn)}">
+      <div class="unitseg">${['mcg','mg'].map((u) => `<button data-unit2="${u}" class="${f.unit === u ? 'on' : ''}">${u}</button>`).join('')}</div></div>
+      <div class="hint" id="pIU"></div></div>
+    <div class="fld"><label class="lbl" for="pFreq">Frequency</label><select class="inp" id="pFreq">${FREQS.map((x) => `<option${x === f.frequency ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
+    ${showDays ? `<div class="fld"><label class="lbl">Days</label><div class="daypick">${WD.map((d) => `<button data-wd="${d}" class="${f.days.includes(d) ? 'on' : ''}">${d.slice(0, 2)}</button>`).join('')}</div>
+      <div class="hint">${f.frequency === '3x weekly' ? 'Pick 3 days (default Mon, Wed, Fri).' : 'Pick the day (default: the start date’s weekday).'}</div></div>` : ''}
+    ${f.frequency === 'Every N days' ? `<div class="fld"><label class="lbl" for="pInt">Every how many days</label><input class="inp" id="pInt" type="number" inputmode="numeric" min="1" max="60" value="${esc(f.interval)}"></div>` : ''}
+    <div class="fld"><label class="lbl" for="pTod">Time of day</label><select class="inp" id="pTod"><option value="">Any time</option>${TODS.map((x) => `<option${x === f.tod ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="fld"><label class="lbl" for="pStart">Start</label><input class="inp" type="date" id="pStart" value="${esc(f.start)}"></div>
+      <div class="fld"><label class="lbl" for="pEnd">End (optional)</label><input class="inp" type="date" id="pEnd" value="${esc(f.end || '')}"></div></div>
+    <div class="fld"><label class="lbl" for="pName">Name</label><input class="inp" id="pName" value="${esc(f.name)}"></div>
+    <div class="fld"><label class="lbl" for="pNotes">Notes (optional)</label><input class="inp" id="pNotes" value="${esc(f.notes || '')}"></div>
+    <label class="chk"><input type="checkbox" id="pActive"${f.active ? ' checked' : ''}> Active</label>
+    <button class="btn wide" id="pSave">${icon('check', 16)}${f.id ? 'Save Protocol' : 'Add Protocol'}</button>`;
+  updateProtoIU();
+}
+function updateProtoIU(){
+  const f = S.pform, el = $('pIU'); if (!f || !el) return;
+  const m = protoDoseMcg(f), iu = iuFor(f.peptideId, m);
+  el.textContent = m ? (iu ? `≈ ${iu} IU from your current vial` : 'IU shows once you have a reconstituted vial of this peptide') : '';
+  $('pSave').disabled = !f.peptideId || !m || !f.start;
+  if (!f.nameTouched && $('pName')) $('pName').value = f.name = autoName(f);
+}
+async function saveProto(){
+  const f = S.pform; const m = protoDoseMcg(f);
+  if (!f.peptideId || !m || !f.start) return;
+  const body = { id: f.id || undefined, name: f.name || autoName(f), peptideId: f.peptideId, doseMcg: m, frequency: f.frequency,
+    days: f.days, interval: Number(f.interval) || null, tod: f.tod || null, start: f.start, end: f.end || null, active: f.active, notes: f.notes || '' };
+  const btn = $('pSave'); btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const { protocol } = await api('protocol', body);
+    S.protocols = S.protocols.filter((x) => x.id !== protocol.id).concat(protocol);
+    saveCache(); closeSheet(); toast(f.id ? 'Protocol saved' : 'Protocol added'); render();
+  } catch (e) { toast(e.message || 'Could not save'); btn.disabled = false; btn.textContent = 'Try again'; }
+}
+async function toggleProto(pid){
+  const p = S.protocols.find((x) => x.id === pid); if (!p) return;
+  try {
+    const { protocol } = await api('protocol', { ...p, active: !p.active, days: p.days });
+    Object.assign(p, protocol); saveCache(); render(); toast(p.active ? 'Resumed' : 'Paused');
+  } catch (e) { toast(e.message); }
+}
+async function deleteProto(pid){
+  const p = S.protocols.find((x) => x.id === pid); if (!p || !confirm(`Delete protocol "${p.name}"? Logged injections are kept.`)) return;
+  try { await api('protocol-delete', { id: pid }); S.protocols = S.protocols.filter((x) => x.id !== pid); saveCache(); render(); toast('Protocol deleted'); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------- Inventory (read-only; edit vials in Notion) ----------
+function viewInventory(){
+  const groups = [
+    { key:'Reconstituted', label:'Active / Reconstituted', color:'var(--amber)', icon:'💉', match:(v) => v.status === 'Reconstituted' },
+    { key:'Powder', label:'Storage / Powder Only', color:'var(--textSub)', icon:'🧪', match:(v) => v.status === 'Powder' || !v.status },
+    { key:'Done', label:'Empty / Discarded', color:'var(--textMute)', icon:'🗑️', match:(v) => v.status === 'Empty' || v.status === 'Discarded' },
+  ];
+  let h = `<div class="stack"><div class="bar-row"><span class="count">${S.vials.length} vials</span></div>`;
+  if (!S.vials.length) h += `<div class="card empty"><p>No vials yet.</p></div>`;
+  for (const g of groups) {
+    const list = S.vials.filter(g.match).sort((a, b) => (pct(a) ?? 101) - (pct(b) ?? 101));
+    if (!list.length) continue;
+    const open = S.open[g.key];
+    h += `<div class="stack" style="gap:8px"><button class="folder" data-folder="${g.key}"><span style="font-size:16px">${g.icon}</span>
+      <span class="fl" style="color:${g.color}">${g.label}</span><span class="fc">(${list.length})</span>
+      <span style="font-size:14px;color:var(--textSub)">${open ? '▾' : '▸'}</span></button>`;
+    if (open) for (const v of list) h += vialCard(v);
+    h += `</div>`;
+  }
+  return h + `<p class="note">Add or edit vials in Notion — changes show here on refresh.</p></div>`;
+}
+function vialCard(v){
+  const p = pct(v), r = remMg(v);
+  const bar = p == null ? 'var(--textMute)' : p < 25 ? 'var(--red)' : p < 50 ? 'var(--amber)' : 'var(--green)';
+  const pep = pepById(v.peptideId), dotName = v.dot || (pep && pep.dot), c = dotColor(dotName);
+  const badge = v.status === 'Reconstituted' ? '<span class="badge b-rec">Reconstituted</span>'
+    : v.status === 'Empty' || v.status === 'Discarded' ? `<span class="badge b-done">${esc(v.status)}</span>` : '<span class="badge b-pow">Powder Only</span>';
+  let stats = '';
+  const s = strength(v), std = v.stdIU || (pep && pep.stdIU);
+  if (isRecon(v) && s && std && v.totalMg) {
+    const perDose = s * std / 100;
+    const total = Math.round(v.totalMg * 1000 / perDose);
+    const leftN = r != null ? Math.floor(r * 1000 / perDose) : null;
+    const dc = leftN == null ? 'var(--text)' : leftN / total < .25 ? 'var(--red)' : leftN / total < .5 ? 'var(--amber)' : 'var(--green)';
+    stats = `<div class="stats"><div><b style="color:${dc}">${leftN ?? '–'}</b><span>doses left</span></div>
+      <div><b style="color:var(--textSub)">${total}</b><span>total</span></div>
+      <div><b>${amt(perDose)}</b><span>per ${esc(std)} IU</span></div></div>`;
+  }
+  return `<div class="card vcard" style="border-left:3px solid ${c}">
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">${badge}
+      ${p != null && p < 25 && isRecon(v) ? '<span class="badge b-low">Low</span>' : ''}
+      <span style="font-size:10px;color:var(--textMute);margin-left:auto">${v.purchased ? fmtDate(v.purchased) : ''}</span></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">${dotHTML(dotName, 8)}
+      <span class="vname">${esc(v.name)}</span><span style="font-size:11px;color:var(--textSub)">${v.totalMg != null ? esc(v.totalMg) + ' mg' : ''}</span></div>
+    ${p != null ? `<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="font-size:10px;color:var(--textSub)">Remaining</span>
+      <span style="font-size:10px;font-weight:700;color:${bar}">${+r.toFixed(2)} mg (${p}%)</span></div>
+      <div class="track"><i style="width:${p}%;background:${bar}"></i></div>` : ''}
+    ${stats}
+    ${v.notes ? `<p style="margin:4px 0 0;font-size:11px;color:var(--textSub)">${esc(v.notes)}</p>` : ''}
+  </div>`;
+}
+
+// ---------- Calculator (same as the original) ----------
+function viewCalc(){
+  const c = S.calc;
+  return `<div class="stack">
+    <div class="card"><div class="ctitle" style="color:var(--accent)">Dose Finder — what am I injecting?</div>
+      <div class="grid2">
+        <div class="fld"><label class="lbl">Peptide powder (mg)</label><input class="inp" type="number" inputmode="decimal" placeholder="10" data-calc="tmg" value="${esc(c.tmg)}"></div>
+        <div class="fld"><label class="lbl">BAC water added (mL)</label><input class="inp" type="number" inputmode="decimal" placeholder="2" data-calc="tbac" value="${esc(c.tbac)}"></div>
+      </div><div id="calcTop"></div></div>
+    <div class="card"><div class="ctitle" style="color:var(--amber)">BAC Water Calculator — how much water to add?</div>
+      <div class="grid2">
+        <div class="fld"><label class="lbl">Peptide powder (mg)</label><input class="inp" type="number" inputmode="decimal" placeholder="10" data-calc="bmg" value="${esc(c.bmg)}"></div>
+        <div class="fld"><label class="lbl">Dose Unit</label><div class="seg2">${['mcg','mg'].map((u) => `<button data-unit="${u}" class="${c.bunit === u ? 'on' : ''}">${u}</button>`).join('')}</div></div>
+      </div>
+      <div class="fld" style="margin-top:10px"><label class="lbl">Desired dose per 10 IU (${c.bunit})</label>
+        <input class="inp" type="number" inputmode="decimal" placeholder="${c.bunit === 'mcg' ? 'e.g. 250' : 'e.g. 0.25'}" data-calc="bdose" value="${esc(c.bdose)}"></div>
+      <div id="calcBot"></div></div>
+  </div>`;
+}
+function updateCalc(){
+  const c = S.calc, top = $('calcTop'), bot = $('calcBot'); if (!top) return;
+  const m = parseFloat(c.tmg), b = parseFloat(c.tbac);
+  if (m && b > 0) {
+    const per10 = (m * 1000 / b) * 0.1;
+    top.innerHTML = `<div class="res"><div class="rrow"><span>Concentration</span><b>${(m * 1000 / b).toFixed(1)} <small style="color:var(--textSub);font-weight:400">mcg/mL</small></b></div>
+      <div class="rbig"><span>Dose per 10 IU draw</span><b>${per10 >= 1000 ? (per10 / 1000).toFixed(3) + ' mg' : per10.toFixed(1) + ' mcg'}</b></div></div>`;
+  } else top.innerHTML = '<p class="muted">Enter powder amount and BAC water to see dose per 10 IU.</p>';
+  const bm = parseFloat(c.bmg), d = parseFloat(c.bdose);
+  if (bm && d > 0) {
+    const doseMcg = c.bunit === 'mg' ? d * 1000 : d;
+    const ml = bm * 1000 * 0.1 / doseMcg;
+    bot.innerHTML = `<div class="amberbox"><div class="lbl">Add this much BAC water</div>
+      <div class="v">${ml.toFixed(2)} <small>mL</small></div><div class="s">Every 10 IU draw = ${doseMcg.toFixed(1)} mcg</div></div>`;
+  } else bot.innerHTML = '<p class="muted">Enter powder amount and desired dose to see how much BAC water to add.</p>';
+}
+
+// ---------- sheet + toast ----------
+function openSheet(type, title, html){
+  S.sheet = type; $('sheetTitle').textContent = title; $('sheetBody').innerHTML = html;
+  $('sheetBg').classList.add('open'); $('sheetBg').querySelector('.sheet').scrollTop = 0;
+}
+function closeSheet(){ $('sheetBg').classList.remove('open'); S.sheet = null; S.form = null; S.pform = null; }
+let toastTimer;
+function toast(msg, undoFn){
+  $('toast-msg').textContent = msg;
+  const b = $('toast-btn'); b.hidden = !undoFn; b.onclick = () => { hideToast(); undoFn(); };
+  $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undoFn ? 7000 : 3000);
+}
+const hideToast = () => $('toast').classList.remove('show');
+
+// ---------- data ----------
+const saveCache = () => store.set('cache2', { vials: S.vials, doses: S.doses, peptides: S.peptides, protocols: S.protocols, at: Date.now() });
+async function flushQueue(){
+  while (S.queue.length) {
+    const item = S.queue[S.queue.length - 1]; // oldest first
+    try {
+      const { dose } = await api('log', item.payload);
+      S.queue.pop(); store.set('queue', S.queue); S.doses.unshift(dose);
+    } catch (e) {
+      if (e.status && e.status < 500 && e.status !== 401) { S.queue.pop(); store.set('queue', S.queue); toast(`Dropped a saved dose: ${e.message}`); }
+      else throw e;
+    }
+  }
+}
+let loading = false;
+async function load(){
+  if (loading) return; loading = true;
+  setSync('Syncing…');
+  try {
+    await flushQueue();
+    const data = await api('load');
+    S.vials = data.vials || []; S.doses = data.doses || []; S.peptides = data.peptides || []; S.protocols = data.protocols || [];
+    S.loaded = true; saveCache();
+    setSync(S.queue.length ? `${S.queue.length} waiting to sync` : 'Synced with Notion');
+  } catch (e) {
+    S.loaded = true;
+    setSync(navigator.onLine ? 'Sync failed — tap ↻' : 'Offline — showing saved data');
+    if (e.status !== 401) toast(e.message || 'Could not reach Notion');
+  }
+  loading = false;
+  if (!S.sheet) render(); else renderShell();
+}
+
+// ---------- events ----------
+$('refresh').innerHTML = icon('refresh', 15);
+$('sheetX').innerHTML = icon('x', 16);
+$('refresh').onclick = load;
+$('sheetX').onclick = closeSheet;
+$('sheetBg').onclick = (e) => { if (e.target === $('sheetBg')) closeSheet(); };
+$('tabs').onclick = (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  S.tab = b.dataset.tab; store.set('tab', S.tab); render(); window.scrollTo(0, 0);
+};
+function onAct(t){
+  const a = t.dataset.act;
+  if (a === 'open-log') openLog();
+  else if (a === 'del') removeDose(t.dataset.id, false);
+  else if (a === 'wk') { S.week = Math.min(4, S.week + Number(t.dataset.d)); render(); }
+  else if (a === 'day') openDay(t.dataset.day);
+  else if (a === 'log-day') { const k = t.dataset.day; closeSheet(); openLog({ day: k }); }
+  else if (a === 'log-sched') { const { pid, day } = t.dataset; closeSheet(); logFromSchedule(pid, day); }
+  else if (a === 'new-proto') openProto(null);
+  else if (a === 'edit-proto') openProto(S.protocols.find((x) => x.id === t.dataset.pid));
+  else if (a === 'toggle-proto') toggleProto(t.dataset.pid);
+  else if (a === 'del-proto') deleteProto(t.dataset.pid);
+}
+$('view').onclick = (e) => {
+  const t = e.target.closest('[data-act],[data-folder],[data-unit]'); if (!t) return;
+  if (t.dataset.act) onAct(t);
+  else if (t.dataset.folder) { S.open[t.dataset.folder] = !S.open[t.dataset.folder]; render(); }
+  else if (t.dataset.unit) { S.calc.bunit = t.dataset.unit; render(); }
+};
+$('view').oninput = (e) => { const k = e.target.dataset.calc; if (!k) return; S.calc[k] = e.target.value; updateCalc(); };
+$('sheetBody').onclick = (e) => {
+  const act = e.target.closest('[data-act]'); if (act) return onAct(act);
+  if (S.sheet === 'log' && S.form) {
+    const f = S.form, st = e.target.closest('[data-step]'), pr = e.target.closest('[data-preset]');
+    if (st) { f.iu = String(Math.max(0, (Number(f.iu) || 0) + Number(st.dataset.step))); updateDraw(); }
+    else if (pr) { f.iu = pr.dataset.preset; updateDraw(); }
+    else if (e.target.closest('#fSave')) saveLog();
+  } else if (S.sheet === 'proto' && S.pform) {
+    const f = S.pform, u = e.target.closest('[data-unit2]'), wd = e.target.closest('[data-wd]');
+    if (u) { e.preventDefault(); f.unit = u.dataset.unit2; renderProtoForm(); }
+    else if (wd) { e.preventDefault(); const d = wd.dataset.wd; f.days = f.days.includes(d) ? f.days.filter((x) => x !== d) : WD.filter((x) => x === d || f.days.includes(x)); renderProtoForm(); }
+    else if (e.target.closest('#pSave')) saveProto();
+  }
+};
+$('sheetBody').oninput = (e) => {
+  const id = e.target.id;
+  if (S.sheet === 'log' && S.form) {
+    const f = S.form;
+    if (id === 'fVial') { f.vialId = e.target.value; const v = vialById(f.vialId); const std = v?.stdIU || pepById(v?.peptideId)?.stdIU; if (std) f.iu = String(std); updateDraw(); }
+    else if (id === 'fSite') f.site = e.target.value;
+    else if (id === 'fWhen') { f.when = e.target.value; f.whenTouched = true; }
+    else if (id === 'fNotes') f.notes = e.target.value;
+  } else if (S.sheet === 'proto' && S.pform) {
+    const f = S.pform, v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    const map = { pPep:'peptideId', pDose:'doseIn', pInt:'interval', pTod:'tod', pStart:'start', pEnd:'end', pNotes:'notes', pActive:'active' };
+    if (id === 'pName') { f.name = v; f.nameTouched = true; }
+    else if (id === 'pFreq') { f.frequency = v; return renderProtoForm(); }
+    else if (map[id]) f[map[id]] = v;
+    updateProtoIU();
+  }
+};
+window.addEventListener('online', load);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+
+// Show saved data instantly, then sync.
+const cache = store.get('cache2', null);
+if (cache && !DEMO) Object.assign(S, { vials: cache.vials || [], doses: cache.doses || [], peptides: cache.peptides || [], protocols: cache.protocols || [] });
+render();
+load();
+
+// ---------- demo data (file opened directly, or ?demo in the URL) ----------
+function demoApi(action, body){
+  if (!demoApi.db) {
+    const now = Date.now(), today = ymd(new Date());
+    const P = (id, name, dot, halfLife, stdIU) => ({ id:`p${id}000000-0000-0000-0000-000000000000`, name, dot, halfLife, stdIU });
+    const peptides = [P(1,'Tirzepatide','Red',120,5), P(2,'BPC-157','Light green',4,10), P(3,'CJC-1295 no DAC + Ipamorelin','White',2,10), P(4,'NAD+','Grey diamond',null,20)];
+    const V = (id, name, pep, totalMg, bac, remMcg, dot) => ({ id:`v${id}000000-0000-0000-0000-000000000000`, name, status:'Reconstituted', totalMg, bac, remMcg, peptideId: pep.id, dot, purchased:'2026-11-01' });
+    const vials = [V(1,'Tirzepatide #1',peptides[0],10,1,6500,'Red'), V(2,'BPC-157 #1',peptides[1],10,2,7000,'Light green'), V(3,'CJC/Ipa #1',peptides[2],10,2,1800,'White'), V(4,'NAD+ #1',peptides[3],500,5,300000,'Grey diamond'),
+      { id:'v5000000-0000-0000-0000-000000000000', name:'Retatrutide #1', status:'Powder', totalMg:10, peptideId:null, dot:'Red', purchased:'2026-11-20' }];
+    const doses = []; let n = 0;
+    const add = (vi, daysAgo, hour, iu) => { const d = new Date(now - daysAgo * DAY); d.setHours(hour, 0, 0, 0); doses.push({ id:'d' + (n++), date: localISO(d), iu, site: SITES[n % 8], vialId: vials[vi].id, se: [] }); };
+    for (let w = 0; w < 8; w++) add(0, 2 + w * 7, 9, 25 + (w > 4 ? -5 : 0));          // tirzepatide weekly
+    for (let i = 1; i < 40; i++) if (i % 7 !== 3) add(1, i, 8, 10);                     // BPC daily-ish
+    for (let i = 0; i < 20; i++) if (i % 2 === 0) add(2, i, 22, 10);                     // CJC every other night
+    add(3, 1, 10, 20);
+    doses.sort((a, b) => b.date.localeCompare(a.date));
+    const start = ymd(new Date(now - 60 * DAY)), dow = WD[new Date(now - 2 * DAY).getDay()];
+    const protocols = [
+      { id:'r1000000-0000-0000-0000-000000000000', name:'Tirzepatide · 2.5 mg · Weekly', peptideId: peptides[0].id, doseMcg:2500, frequency:'Weekly', days:[dow], interval:null, tod:'Morning', start, end:null, active:true, notes:'' },
+      { id:'r2000000-0000-0000-0000-000000000000', name:'BPC-157 · 500 mcg · Daily', peptideId: peptides[1].id, doseMcg:500, frequency:'Daily', days:[], interval:null, tod:'Morning', start, end:null, active:true, notes:'' },
+      { id:'r3000000-0000-0000-0000-000000000000', name:'CJC/Ipa · 500 mcg · Every other day', peptideId: peptides[2].id, doseMcg:500, frequency:'Every other day', days:[], interval:null, tod:'Bedtime', start: today, end:null, active:true, notes:'' },
+    ];
+    demoApi.db = { vials, doses, peptides, protocols };
+  }
+  const db = demoApi.db;
+  return new Promise((res) => setTimeout(() => {
+    if (action === 'load') return res(JSON.parse(JSON.stringify(db)));
+    if (action === 'log') { const d = { id:'d' + Date.now(), date:body.date, iu:body.iu, site:body.site, se:body.se, vialId:body.vialId, title:body.title }; db.doses.unshift(d); return res({ dose: d }); }
+    if (action === 'undo') { db.doses = db.doses.filter((x) => x.id !== body.id); return res({ ok:true }); }
+    if (action === 'protocol') { const p = { ...body, id: body.id || 'r' + Date.now() + '-0000-0000-0000-000000000000' }; db.protocols = db.protocols.filter((x) => x.id !== p.id).concat(p); return res({ protocol: JSON.parse(JSON.stringify(p)) }); }
+    if (action === 'protocol-delete') { db.protocols = db.protocols.filter((x) => x.id !== body.id); return res({ ok:true }); }
+  }, 200));
+}
+})();
+</script>
+</body>
+</html>

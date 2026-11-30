@@ -2,5 +2,5 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": ".",
-  "rewrites": [{ "source": "/", "destination": "/pinpal_v0.1.html" }]
+  "rewrites": [{ "source": "/", "destination": "/pinpal_v0.2.html" }]
 }
