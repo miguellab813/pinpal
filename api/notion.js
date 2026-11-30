@@ -17,6 +17,16 @@ const DB = {
 const FREQS = ['Daily', 'Twice daily', 'Every other day', '3x weekly', 'Weekly', 'Every N days', 'As needed'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES = ['Powder', 'Reconstituted', 'Empty', 'Discarded'];
+const num = (x, lo, hi) => { const n = Number(x); return x !== null && x !== '' && x !== undefined && n >= lo && n <= hi ? n : null; };
+const text = (x, max = 1000) => ({ rich_text: x ? [{ text: { content: String(x).slice(0, max) } }] : [] });
+const dateProp = (x) => ({ date: YMD.test(x || '') ? { start: x } : null });
+// Run async work a few at a time (Notion allows ~3 requests per second).
+async function pool(items, n, fn) {
+  const out = []; let i = 0;
+  await Promise.all([...Array(Math.min(n, items.length))].map(async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
+  return out;
+}
 const SITES = ['Abdomen L', 'Abdomen R', 'Thigh L', 'Thigh R', 'Glute L', 'Glute R', 'Arm L', 'Arm R', 'Other'];
 const TODS = ['Morning', 'Afternoon', 'Evening', 'Bedtime'];
 const EFFECTS = ['None', 'Redness', 'Itching', 'Nausea', 'Fatigue', 'Other'];
@@ -92,6 +102,11 @@ const toVial = (pg) => {
     stdIU: first(val(P['Std Dose (IU)'])),
     dot: first(val(P['Dot'])),
     peptideId: first(val(P['Peptide'])),
+    order: val(P['Order']),
+    mixedOn: val(P['Mixed On']),
+    cost: val(P['Cost Paid']),
+    vendor: val(P['Vendor']),
+    usedBefore: val(P['Used Before Import (mg)']),
     purchased: val(P['Purchased']),
     notes: val(P['Notes']),
   };
@@ -123,6 +138,8 @@ const toPeptide = (pg) => {
     stdIU: val(P['Std Dose (IU)']),
     type: val(P['Type']),
     category: val(P['Category']),
+    components: val(P['Components']),
+    standardMg: val(P['Standard Vial (mg)']),
     notes: val(P['Notes']),
   };
 };
@@ -248,6 +265,72 @@ module.exports = async (req, res) => {
         pg = await notion('/pages', 'POST', { parent: { database_id: DB.protocols }, properties: props });
       }
       return res.json({ protocol: toProtocol(pg) });
+    }
+
+    if (action === 'vial' && req.method === 'POST') {
+      const b = req.body || {};
+      if (!UUID.test(b.peptideId || '')) return res.status(400).json({ error: 'Pick a compound.' });
+      if (!STATUSES.includes(b.status)) return res.status(400).json({ error: 'Pick a status.' });
+      const totalMg = num(b.totalMg, 0.001, 1e6);
+      if (totalMg == null) return res.status(400).json({ error: 'Enter mg per vial.' });
+      const props = {
+        Peptide: { relation: [{ id: b.peptideId }] },
+        Status: { select: { name: b.status } },
+        'Total (mg)': { number: totalMg },
+        'BAC Water (mL)': { number: num(b.bac, 0.01, 100) },
+        'Mixed On': dateProp(b.mixedOn),
+        Purchased: dateProp(b.purchased),
+        'Cost Paid': { number: num(b.cost, 0, 1e5) },
+        Vendor: text(b.vendor, 200),
+        Notes: text(b.notes),
+      };
+      if (b.usedBefore !== undefined) props['Used Before Import (mg)'] = { number: num(b.usedBefore, 0, 1e6) };
+      if (b.id) {
+        if (!UUID.test(b.id)) return res.status(400).json({ error: 'Bad id.' });
+        await assertParent(b.id, DB.vials);
+        props.Vial = { title: [{ text: { content: String(b.name || 'Vial').slice(0, 120) } }] };
+        const pg = await notion(`/pages/${b.id}`, 'PATCH', { properties: props });
+        return res.json({ vials: [toVial(pg)] });
+      }
+      const names = (Array.isArray(b.names) ? b.names : [b.name]).filter(Boolean).slice(0, 10);
+      if (!names.length) return res.status(400).json({ error: 'Name the vial.' });
+      const pages = await pool(names, 3, (name, i) => notion('/pages', 'POST', {
+        parent: { database_id: DB.vials },
+        properties: { ...props, Vial: { title: [{ text: { content: String(name).slice(0, 120) } }] },
+          Order: { number: num(b.order, -1e6, 1e6) } },
+      }));
+      return res.json({ vials: pages.map(toVial) });
+    }
+
+    if (action === 'vial-order' && req.method === 'POST') {
+      const items = ((req.body || {}).items || []).filter((x) => UUID.test(x.id || '') && Number.isFinite(Number(x.order))).slice(0, 60);
+      await pool(items, 3, (x) => notion(`/pages/${x.id}`, 'PATCH', { properties: { Order: { number: Number(x.order) } } }));
+      return res.json({ ok: true, updated: items.length });
+    }
+
+    if (action === 'peptide' && req.method === 'POST') {
+      const b = req.body || {};
+      const name = String(b.name || '').trim().slice(0, 120);
+      if (!name) return res.status(400).json({ error: 'Name the compound.' });
+      const props = {
+        Name: { title: [{ text: { content: name } }] },
+        Dot: { select: b.dot ? { name: String(b.dot).slice(0, 60) } : null },
+        'Half-life (h)': { number: num(b.halfLife, 0.001, 10000) },
+        'Std Dose (IU)': { number: num(b.stdIU, 0.1, 200) },
+        'Standard Vial (mg)': { number: num(b.standardMg, 0.001, 1e6) },
+        Components: text(b.components, 500),
+        Type: { select: { name: b.components ? 'Blend' : 'Single' } },
+      };
+      if (b.notes !== undefined) props.Notes = text(b.notes);
+      let pg;
+      if (b.id) {
+        if (!UUID.test(b.id)) return res.status(400).json({ error: 'Bad id.' });
+        await assertParent(b.id, DB.peptides);
+        pg = await notion(`/pages/${b.id}`, 'PATCH', { properties: props });
+      } else {
+        pg = await notion('/pages', 'POST', { parent: { database_id: DB.peptides }, properties: props });
+      }
+      return res.json({ peptide: toPeptide(pg) });
     }
 
     if (action === 'protocol-delete' && req.method === 'POST') {

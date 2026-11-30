@@ -2,5 +2,9 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": ".",
-  "rewrites": [{ "source": "/", "destination": "/pinpal_v0.2.html" }]
+  "rewrites": [{ "source": "/", "destination": "/pinpal_v0.3.html" }],
+  "headers": [
+    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
+    { "source": "/(.*)\\.html", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] }
+  ]
 }
